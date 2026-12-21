@@ -7,7 +7,9 @@ the settings window is the friendly front to the same file.
 
 A bound combo is swallowed by the event tap, so the focused app never sees it. The
 combo must match exactly: a binding on ⌘⌥T does not fire on ⌘⌥⇧T. Holding the key
-down does not repeat the action.
+down does not repeat the action. No binding fires while the shortcuts are paused,
+Accessibility is not granted or an app has Secure Input on; the menu bar popover's
+header says so.
 
 ## The file
 

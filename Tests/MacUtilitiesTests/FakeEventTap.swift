@@ -1,14 +1,21 @@
 import CoreGraphics
 @testable import MacUtilities
 
-/// Never running, like a tap macOS refused; sendKeyPress plays the tap delivering a key press to the controller.
+/// Not running once started, like a tap without the Accessibility grant, until setRunning plays the grant given or taken away. sendKeyPress
+/// plays the tap delivering a key press to the controller.
 final class FakeEventTap: EventTap {
-    let isRunning = false
+    var isSecureInputOn = false
 
     private var handle: ((CGEventType, CGEvent) -> Bool)!
+    private var onRunningChanged: ((Bool) -> Void)!
 
-    func start(handle: @escaping (CGEventType, CGEvent) -> Bool) {
+    func start(handle: @escaping (CGEventType, CGEvent) -> Bool, onRunningChanged: @escaping (Bool) -> Void) {
         self.handle = handle
+        self.onRunningChanged = onRunningChanged
+    }
+
+    func setRunning(_ isRunning: Bool) {
+        onRunningChanged(isRunning)
     }
 
     func sendKeyPress() {

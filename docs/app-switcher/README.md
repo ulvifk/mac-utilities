@@ -2,9 +2,13 @@
 
 Feature of `MacUtilities.app` that replaces Cmd+Tab with its own switcher. With
 "Filter to the whitelist" on the switcher only lists whitelisted apps; with it off it
-lists every running app. While the feature is on, the native Cmd+Tab switcher is
-never shown: if the filter is on but no whitelisted app is running, the switcher
-lists every running app instead, so the shortcuts below always stay reachable.
+lists every running app. While the feature is on, it takes the place of the native
+Cmd+Tab switcher: if the filter is on but no whitelisted app is running, the switcher
+lists every running app instead, so the shortcuts below stay reachable. The native one
+only comes up while MacUtilities gets no key presses: while the shortcuts are paused,
+while Accessibility is not granted, and while any app has Secure Input on, as a password
+field or a terminal's Secure Keyboard Entry does. The menu bar popover's header says
+which.
 
 It also replaces Cmd+`, the native "next window of the same app", with the same panel
 listing the frontmost app's windows as thumbnails; see [Windows](#windows). With the
@@ -151,7 +155,8 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
 - Esc closes the switcher without activating anything, including when pressed before
   the panel appears. Pending filter changes and shortcut feedback end with that
   opening; quit requests already accepted still run. Turning the feature off closes
-  both panels and cancels their pending work.
+  both panels and cancels their pending work. Taking Accessibility away closes an open
+  switcher too, without activating anything, as no key would reach it any more.
 - Cmd+` while apps are listed does nothing, rather than cycling the windows of the app
   behind the panel.
 - Once the switcher has been open for 0.9 seconds, the panel grows a band along its

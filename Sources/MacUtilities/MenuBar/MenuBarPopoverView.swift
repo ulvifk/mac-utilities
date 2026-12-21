@@ -2,8 +2,9 @@ import SwiftUI
 
 private let pauseTint = Color.indigo
 private let activeStatusColor = Color.green
-private let shortcutsOffStatusColor = Color.orange
+private let notWorkingStatusColor = Color.orange
 private let statusDotSize: CGFloat = 8
+private let statusRefreshInterval: TimeInterval = 1
 
 /// The popover under the menu bar item: a header saying whether the shortcuts are live, the Pause tile, the enabled features' tiles, then
 /// Settings and Quit.
@@ -28,7 +29,8 @@ struct MenuBarPopoverView: View {
         .frame(width: popoverWidth)
     }
 
-    /// The app icon's body lines up with the round buttons below it, and the title with theirs.
+    /// The app icon's body lines up with the round buttons below it, and the title with theirs. The status is read when the popover opens and
+    /// every second while it is, as Secure Input changes unannounced.
     private func buildHeader() -> some View {
         return HStack(spacing: roundButtonSpacing - popoverAppIconMargin) {
             Image(nsImage: NSApp.applicationIconImage)
@@ -37,17 +39,23 @@ struct MenuBarPopoverView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("MacUtilities")
                     .font(popoverTitleFont)
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(getStatusColor())
-                        .frame(width: statusDotSize, height: statusDotSize)
-                    Text(getStatusText())
-                        .font(secondaryLineFont)
-                        .foregroundStyle(.secondary)
+                TimelineView(.periodic(from: .now, by: statusRefreshInterval)) { _ in
+                    buildStatusLine(controller.shortcutsStatus)
                 }
             }
         }
         .padding(.horizontal, tilePadding - popoverAppIconMargin)
+    }
+
+    private func buildStatusLine(_ status: ShortcutsStatus) -> some View {
+        return HStack(spacing: 5) {
+            Circle()
+                .fill(getStatusColor(status))
+                .frame(width: statusDotSize, height: statusDotSize)
+            Text(getStatusText(status))
+                .font(secondaryLineFont)
+                .foregroundStyle(.secondary)
+        }
     }
 
     private func buildPauseTile() -> some View {
@@ -83,16 +91,20 @@ struct MenuBarPopoverView: View {
         .buttonBorderShape(.capsule)
     }
 
-    /// No shortcut works without the event tap, paused or not.
-    private func getStatusText() -> String {
-        if !controller.isEventTapRunning { return "Shortcuts off — see Settings" }
-        if controller.isPaused { return "Paused — keys pass through untouched" }
-        return "All shortcuts active"
+    private func getStatusText(_ status: ShortcutsStatus) -> String {
+        switch status {
+        case .off: return "Shortcuts off — see Settings"
+        case .paused: return "Paused — keys pass through untouched"
+        case .blocked: return "Blocked — an app has Secure Input on"
+        case .active: return "All shortcuts active"
+        }
     }
 
-    private func getStatusColor() -> Color {
-        if !controller.isEventTapRunning { return shortcutsOffStatusColor }
-        if controller.isPaused { return pauseTint }
-        return activeStatusColor
+    private func getStatusColor(_ status: ShortcutsStatus) -> Color {
+        switch status {
+        case .off, .blocked: return notWorkingStatusColor
+        case .paused: return pauseTint
+        case .active: return activeStatusColor
+        }
     }
 }

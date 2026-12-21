@@ -3,8 +3,8 @@ import Combine
 import os
 
 /// The app delegate. Starts the enabled features at launch and stops them as their switches change or the app quits, offers them every
-/// tapped event unless paused, and launches the app's interface once they run. The installed app's first launch registers it as a login
-/// item.
+/// tapped event unless paused, knows whether the shortcuts work, and launches the app's interface once the features run. The installed app's
+/// first launch registers it as a login item.
 final class AppController: NSObject, NSApplicationDelegate, ObservableObject {
     let features: [Feature]
 
@@ -18,6 +18,8 @@ final class AppController: NSObject, NSApplicationDelegate, ObservableObject {
     @Published private(set) var enabledFeatures: [Feature] = []
     /// While paused every event passes through untouched; the features keep running.
     @Published private(set) var isPaused = false
+    /// Every shortcut depends on it. It follows the Accessibility grant while the app runs.
+    @Published private(set) var isEventTapRunning = false
     /// True from the moment AppKit starts quitting, while the features clean up.
     private(set) var isTerminating = false
 
@@ -34,7 +36,10 @@ final class AppController: NSObject, NSApplicationDelegate, ObservableObject {
     /// The login item is registered before the interface launches, so the settings window built then shows the status registering landed on.
     func applicationDidFinishLaunching(_ notification: Notification) {
         startEnabledFeatures()
-        eventTap.start { [unowned self] type, event in self.handle(type: type, event: event) }
+        eventTap.start(
+            handle: { [unowned self] type, event in self.handle(type: type, event: event) },
+            onRunningChanged: { [unowned self] isRunning in self.eventTapRunningChanged(isRunning) }
+        )
         let didRegisterLoginItem = registerLoginItemOnFirstLaunch()
         interface.launch(controller: self)
 
@@ -78,13 +83,25 @@ final class AppController: NSObject, NSApplicationDelegate, ObservableObject {
         }
     }
 
-    /// Every shortcut depends on it; without Accessibility at launch there is none until the app is reopened.
-    var isEventTapRunning: Bool {
-        return eventTap.isRunning
+    /// Read anew each time: nothing announces Secure Input going on or off, the other changes are published.
+    var shortcutsStatus: ShortcutsStatus {
+        if !isEventTapRunning { return .off }
+        if isPaused { return .paused }
+        if eventTap.isSecureInputOn { return .blocked }
+        return .active
     }
 
     func togglePause() {
         isPaused = !isPaused
+    }
+
+    private func eventTapRunningChanged(_ isRunning: Bool) {
+        isEventTapRunning = isRunning
+        if isRunning { return }
+
+        for feature in enabledFeatures {
+            feature.eventTapStopped()
+        }
     }
 
     private func handle(type: CGEventType, event: CGEvent) -> Bool {

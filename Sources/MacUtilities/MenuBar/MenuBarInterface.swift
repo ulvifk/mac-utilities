@@ -4,16 +4,16 @@ import AppKit
 /// feature can set its symbol before launch; the popover and the window are built at launch, once the controller they observe runs.
 final class MenuBarInterface: NSObject, AppInterface {
     private let statusItem: NSStatusItem
-    private let menuBarGlyph: NSImage
+    let menuBarIcon: MenuBarIcon
     private let loginItem: LoginItem // switched in the settings window's General pane
 
     private(set) var menuBarPopover: MenuBarPopover!
     /// Built at launch rather than when first opened, since building every pane takes a moment.
     private(set) var settingsWindow: SettingsWindow!
 
-    init(statusItem: NSStatusItem, menuBarGlyph: NSImage, loginItem: LoginItem) {
+    init(statusItem: NSStatusItem, menuBarIcon: MenuBarIcon, loginItem: LoginItem) {
         self.statusItem = statusItem
-        self.menuBarGlyph = menuBarGlyph
+        self.menuBarIcon = menuBarIcon
         self.loginItem = loginItem
     }
 
@@ -22,21 +22,12 @@ final class MenuBarInterface: NSObject, AppInterface {
 
         menuBarPopover = MenuBarPopover(rootView: popoverView, statusItemButton: statusItem.button!)
         settingsWindow = SettingsWindow(controller: controller, loginItem: loginItem)
+        menuBarIcon.followShortcuts(of: controller)
         statusItem.button!.target = self
         statusItem.button!.action = #selector(MenuBarInterface.toggleMenuBarPopover)
 
         runSettingsSmokeTestIfRequested(interface: self, controller: controller)
         runMenuBarSmokeTestIfRequested(interface: self)
-    }
-
-    /// A feature doing something in the background shows its own symbol in the menu bar; nil shows the app's glyph.
-    func setMenuBarSymbol(_ symbolName: String?) {
-        guard let symbolName else {
-            statusItem.button!.image = menuBarGlyph
-            return
-        }
-
-        statusItem.button!.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "Mac Utilities")
     }
 
     /// While no shortcut works it opens on General, whose card says why. The popover would stay open over the window otherwise: it closes by

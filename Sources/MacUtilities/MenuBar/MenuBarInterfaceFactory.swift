@@ -4,10 +4,10 @@ enum MenuBarInterfaceFactory {
     /// Puts the app's item in the menu bar, showing the app's glyph. The login item goes on to the settings window's General pane.
     static func buildInterface(loginItem: LoginItem) -> MenuBarInterface {
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        let interface = MenuBarInterface(statusItem: statusItem, menuBarGlyph: buildMenuBarGlyph(), loginItem: loginItem)
+        let menuBarIcon = MenuBarIcon(button: statusItem.button!, glyph: buildMenuBarGlyph())
 
-        interface.setMenuBarSymbol(nil)
+        menuBarIcon.setSymbol(nil)
 
-        return interface
+        return MenuBarInterface(statusItem: statusItem, menuBarIcon: menuBarIcon, loginItem: loginItem)
     }
 }
