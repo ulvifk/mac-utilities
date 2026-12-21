@@ -1,12 +1,19 @@
 import ServiceManagement
 import SwiftUI
 
-/// Switches the app's login item on or off; macOS may hold it under Login Items for approval, which shows here with a button there.
+/// Switches the app's login item on or off. When macOS refuses, the switch stays as it was and the reason shows under it; when macOS holds the
+/// item under Login Items for approval, that shows with a button there.
 struct LaunchAtLoginToggle: View {
     @ObservedObject var state: GeneralSettingsState
 
     var body: some View {
         Toggle("Launch at login", isOn: buildLaunchesAtLoginBinding())
+
+        if let loginItemError = state.loginItemError {
+            Label(loginItemError, systemImage: "exclamationmark.triangle.fill")
+                .font(.callout)
+                .foregroundStyle(.orange)
+        }
 
         if state.loginItemStatus == .requiresApproval {
             LabeledContent {

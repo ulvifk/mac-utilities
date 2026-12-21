@@ -10,7 +10,7 @@ private let keyRecorderSize = CGSize(width: 124, height: 22)
 struct HotkeyBindingRow: View {
     let binding: HotkeyBinding
     let conflictWarning: String?
-    let installedApps: [InstalledApp]
+    let installedApps: InstalledApps
     let onChange: (HotkeyBinding) -> Void
     let onRemove: () -> Void
 
@@ -27,7 +27,7 @@ struct HotkeyBindingRow: View {
                 .frame(minWidth: actionPickerMinWidth, alignment: .leading)
 
                 if binding.action.type.takesApp {
-                    AppPicker(apps: installedApps, selectedBundleIdentifier: binding.action.target) { onChange(withTarget($0)) }
+                    AppPicker(installedApps: installedApps, selectedBundleIdentifier: binding.action.target) { onChange(withTarget($0)) }
                         .frame(minWidth: appPickerWidthRange.lowerBound, maxWidth: appPickerWidthRange.upperBound)
                 }
 

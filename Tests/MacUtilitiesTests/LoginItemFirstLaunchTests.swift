@@ -62,7 +62,7 @@ final class LoginItemFirstLaunchTests {
 
     @Test
     func failedRegistrationIsNotRetried() {
-        let loginItem = FakeLoginItem(registrationError: CocoaError(.featureUnsupported))
+        let loginItem = FakeLoginItem(refusal: CocoaError(.featureUnsupported))
 
         let firstInterface = launch(loginItem: loginItem, isInstalled: true)
         launch(loginItem: loginItem, isInstalled: true)

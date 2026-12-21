@@ -14,18 +14,14 @@ import Combine
 ///   results, the row that slides under the still pointer is reported as hovered. A report anywhere else is a real move: it highlights its
 ///   row and the pointer leads, through wheel scrolling too, until the next keyboard input. The pointer moving within the row it rests on is
 ///   not reported, so the keyboard highlight stays until the pointer enters another row.
-/// The apps are fixed for the picker's life, so the highlighted index always points into the results.
+/// The apps are handed in when the popover opens and stay fixed while it is open, so the highlighted index always points into the results.
 final class AppPickerState: ObservableObject {
-    let apps: [InstalledApp] // by name
+    private var apps: [InstalledApp] = [] // by name
 
     @Published var isShown = false
     @Published private(set) var searchText = ""
     @Published private(set) var highlightedIndex: Int? // into results
     private var pointerLocationAtKeyPress: CGPoint? // in screen coordinates, which scrolling does not change; nil while the pointer leads
-
-    init(apps: [InstalledApp]) {
-        self.apps = apps
-    }
 
     /// The apps whose name contains the search text without its surrounding whitespace, ignoring case, in their given order; all of them while
     /// the search text is blank.
@@ -37,8 +33,9 @@ final class AppPickerState: ObservableObject {
         return apps.filter { $0.name.localizedCaseInsensitiveContains(trimmedSearchText) }
     }
 
-    /// Opens the popover on an empty search with nothing highlighted, the pointer leading.
-    func show() {
+    /// Opens the popover on an empty search over these apps, given by name, with nothing highlighted, the pointer leading.
+    func show(apps: [InstalledApp]) {
+        self.apps = apps
         searchText = ""
         highlightedIndex = nil
         pointerLocationAtKeyPress = nil

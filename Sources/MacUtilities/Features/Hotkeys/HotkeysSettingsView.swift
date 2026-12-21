@@ -32,13 +32,13 @@ struct HotkeysSettingsView: View {
     }
 
     @ViewBuilder private var bindingRows: some View {
-        ForEach(store.bindings.indices, id: \.self) { index in
+        ForEach(store.bindings) { binding in
             HotkeyBindingRow(
-                binding: store.bindings[index],
-                conflictWarning: getConflictWarning(index: index, bindings: store.bindings),
-                installedApps: installedApps.apps,
-                onChange: { store.replace(at: index, with: $0) },
-                onRemove: { store.remove(at: index) }
+                binding: binding,
+                conflictWarning: getConflictWarning(for: binding, among: store.bindings),
+                installedApps: installedApps,
+                onChange: { store.update($0) },
+                onRemove: { store.remove(binding) }
             )
         }
         Button { store.add(buildNewBinding()) } label: {

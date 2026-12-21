@@ -9,20 +9,14 @@ private let highlightedResultBackground = Color.accentColor.opacity(0.25)
 /// bundle identifier on. It shrinks below the selected app's name, truncating it, so it fits on a binding's row. The button reads "Choose App"
 /// while the identifier is not among the installed apps.
 struct AppPicker: View {
+    @ObservedObject var installedApps: InstalledApps
     let selectedBundleIdentifier: String
     let onSelect: (String) -> Void
-    @StateObject private var state: AppPickerState
+    @StateObject private var state = AppPickerState()
     @FocusState private var isSearchFieldFocused: Bool
 
-    /// The apps are read once, when the picker first appears; the settings pane scans them once for its whole life.
-    init(apps: [InstalledApp], selectedBundleIdentifier: String, onSelect: @escaping (String) -> Void) {
-        self.selectedBundleIdentifier = selectedBundleIdentifier
-        self.onSelect = onSelect
-        _state = StateObject(wrappedValue: AppPickerState(apps: apps))
-    }
-
     var body: some View {
-        Button { state.show() } label: {
+        Button { showInstalledApps() } label: {
             HStack(spacing: 6) {
                 buildSelectedAppLabel()
                 Spacer(minLength: 0)
@@ -33,6 +27,11 @@ struct AppPicker: View {
         .popover(isPresented: $state.isShown, arrowEdge: .bottom) {
             buildSearch()
         }
+    }
+
+    private func showInstalledApps() {
+        installedApps.rescan()
+        state.show(apps: installedApps.apps)
     }
 
     private func select(_ app: InstalledApp) {
@@ -47,7 +46,7 @@ struct AppPicker: View {
     }
 
     @ViewBuilder private func buildSelectedAppLabel() -> some View {
-        if let selectedApp = state.apps.first(where: { $0.bundleIdentifier == selectedBundleIdentifier }) {
+        if let selectedApp = installedApps.apps.first(where: { $0.bundleIdentifier == selectedBundleIdentifier }) {
             buildAppLabel(selectedApp)
         } else {
             Text("Choose App")

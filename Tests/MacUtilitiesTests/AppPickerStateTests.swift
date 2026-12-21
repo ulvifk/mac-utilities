@@ -4,9 +4,12 @@ import Testing
 
 struct AppPickerStateTests {
     private let restingPointer = CGPoint(x: 10, y: 50)
-    private let state = AppPickerState(apps: ["Safari", "Visual Studio Code", "Xcode"].map {
-        InstalledApp(bundleIdentifier: "test.\($0)", name: $0, icon: NSImage())
-    })
+    private let apps = buildApps(["Safari", "Visual Studio Code", "Xcode"])
+    private let state = AppPickerState()
+
+    init() {
+        state.show(apps: apps)
+    }
 
     @Test
     func testSearchMatchesAnywhereInTheNameIgnoringCase() {
@@ -22,14 +25,14 @@ struct AppPickerStateTests {
 
     @Test
     func testEmptySearchListsEveryAppWithoutAHighlight() {
-        state.show()
+        state.show(apps: apps)
         #expect(state.results.map(\.name) == ["Safari", "Visual Studio Code", "Xcode"])
         #expect(state.getHighlightedApp() == nil)
     }
 
     @Test
     func testWhitespaceOnlySearchListsEveryAppWithoutAHighlight() {
-        state.show()
+        state.show(apps: apps)
         state.changeSearchText(to: "  ", pointerLocation: restingPointer)
         #expect(state.results.map(\.name) == ["Safari", "Visual Studio Code", "Xcode"])
         #expect(state.getHighlightedApp() == nil)
@@ -69,14 +72,14 @@ struct AppPickerStateTests {
 
     @Test
     func testDownWithoutAHighlightHighlightsTheFirstResult() {
-        state.show()
+        state.show(apps: apps)
         state.moveHighlightDown(pointerLocation: restingPointer)
         #expect(state.getHighlightedApp()?.name == "Safari")
     }
 
     @Test
     func testUpWithoutAHighlightHighlightsTheFirstResult() {
-        state.show()
+        state.show(apps: apps)
         state.moveHighlightUp(pointerLocation: restingPointer)
         #expect(state.getHighlightedApp()?.name == "Safari")
     }
@@ -126,7 +129,7 @@ struct AppPickerStateTests {
 
     @Test
     func testSettingTheSameBlankSearchKeepsTheHighlight() {
-        state.show()
+        state.show(apps: apps)
         state.moveHighlightDown(pointerLocation: restingPointer)
         state.moveHighlightDown(pointerLocation: restingPointer)
         state.changeSearchText(to: "", pointerLocation: restingPointer)
@@ -151,7 +154,7 @@ struct AppPickerStateTests {
 
     @Test
     func testHoverHighlightsTheHoveredResult() {
-        state.show()
+        state.show(apps: apps)
         state.highlightHoveredResult(at: 2, pointerLocation: CGPoint(x: 10, y: 50))
         #expect(state.getHighlightedApp()?.name == "Xcode")
     }
@@ -160,7 +163,7 @@ struct AppPickerStateTests {
     /// list scrolls row 1 under the resting pointer.
     @Test
     func testScrollingUnderARestingPointerKeepsTheKeyboardHighlight() {
-        state.show()
+        state.show(apps: apps)
         state.highlightHoveredResult(at: 0, pointerLocation: CGPoint(x: 10, y: 60))
         state.moveHighlightDown(pointerLocation: restingPointer)
         state.moveHighlightDown(pointerLocation: restingPointer)
@@ -170,7 +173,7 @@ struct AppPickerStateTests {
 
     @Test
     func testScrollingUpUnderARestingPointerKeepsTheKeyboardHighlight() {
-        state.show()
+        state.show(apps: apps)
         state.highlightHoveredResult(at: 2, pointerLocation: CGPoint(x: 10, y: 60))
         state.moveHighlightUp(pointerLocation: restingPointer)
         state.moveHighlightUp(pointerLocation: restingPointer)
@@ -182,7 +185,7 @@ struct AppPickerStateTests {
     /// row now under the resting pointer is reported as hovered.
     @Test
     func testTypingUnderARestingPointerKeepsTheFirstResultHighlighted() {
-        state.show()
+        state.show(apps: apps)
         state.highlightHoveredResult(at: 2, pointerLocation: CGPoint(x: 10, y: 60))
         state.changeSearchText(to: "a", pointerLocation: restingPointer)
         state.highlightHoveredResult(at: 1, pointerLocation: restingPointer)
@@ -191,7 +194,7 @@ struct AppPickerStateTests {
 
     @Test
     func testDownFromNoHighlightRecordsTheRestingPointer() {
-        state.show()
+        state.show(apps: apps)
         state.moveHighlightDown(pointerLocation: restingPointer)
         state.highlightHoveredResult(at: 2, pointerLocation: restingPointer)
         #expect(state.highlightedIndex == 0)
@@ -199,7 +202,7 @@ struct AppPickerStateTests {
 
     @Test
     func testUpFromNoHighlightRecordsTheRestingPointer() {
-        state.show()
+        state.show(apps: apps)
         state.moveHighlightUp(pointerLocation: restingPointer)
         state.highlightHoveredResult(at: 2, pointerLocation: restingPointer)
         #expect(state.highlightedIndex == 0)
@@ -208,7 +211,7 @@ struct AppPickerStateTests {
     /// As in the app when the wheel scrolls the list under a pointer that moved: every tick reports the row now under it, at one location.
     @Test
     func testAfterThePointerMovedEachHoverReportAtOneLocationHighlightsItsRow() {
-        state.show()
+        state.show(apps: apps)
         state.moveHighlightDown(pointerLocation: restingPointer)
         state.highlightHoveredResult(at: 1, pointerLocation: CGPoint(x: 10, y: 30))
         state.highlightHoveredResult(at: 2, pointerLocation: CGPoint(x: 10, y: 30))
@@ -217,7 +220,7 @@ struct AppPickerStateTests {
 
     @Test
     func testAfterThePointerMovedItLeadsEvenAtTheKeyPressLocation() {
-        state.show()
+        state.show(apps: apps)
         state.moveHighlightDown(pointerLocation: restingPointer)
         state.highlightHoveredResult(at: 1, pointerLocation: CGPoint(x: 10, y: 30))
         state.highlightHoveredResult(at: 2, pointerLocation: restingPointer)
@@ -234,7 +237,7 @@ struct AppPickerStateTests {
 
     @Test
     func testHoverAfterThePointerMovedSidewaysHighlightsTheHoveredResult() {
-        state.show()
+        state.show(apps: apps)
         state.moveHighlightDown(pointerLocation: restingPointer)
         state.highlightHoveredResult(at: 2, pointerLocation: CGPoint(x: 40, y: restingPointer.y))
         #expect(state.highlightedIndex == 2)
@@ -252,14 +255,14 @@ struct AppPickerStateTests {
     @Test
     func testShowingLetsThePointerLead() {
         state.changeSearchText(to: "a", pointerLocation: restingPointer)
-        state.show()
+        state.show(apps: apps)
         state.highlightHoveredResult(at: 2, pointerLocation: restingPointer)
         #expect(state.highlightedIndex == 2)
     }
 
     @Test
     func testHoverAfterThePointerMovedHighlightsTheHoveredResult() {
-        state.show()
+        state.show(apps: apps)
         state.moveHighlightDown(pointerLocation: restingPointer)
         state.moveHighlightDown(pointerLocation: restingPointer)
         state.highlightHoveredResult(at: 2, pointerLocation: CGPoint(x: 10, y: 30))
@@ -269,7 +272,7 @@ struct AppPickerStateTests {
     @Test
     func testShowingClearsTheSearchAndTheHighlight() {
         state.changeSearchText(to: "code", pointerLocation: restingPointer)
-        state.show()
+        state.show(apps: apps)
         #expect(state.isShown)
         #expect(state.searchText == "")
         #expect(state.getHighlightedApp() == nil)
@@ -277,9 +280,21 @@ struct AppPickerStateTests {
 
     @Test
     func testShowingAfterBrowsingABlankSearchClearsTheHighlight() {
-        state.show()
+        state.show(apps: apps)
         state.moveHighlightDown(pointerLocation: restingPointer)
-        state.show()
+        state.show(apps: apps)
         #expect(state.getHighlightedApp() == nil)
     }
+
+    @Test
+    func testShowingAgainListsAnAppInstalledMeanwhile() {
+        state.show(apps: buildApps(["Safari"]))
+        state.show(apps: buildApps(["Safari", "Xcode"]))
+
+        #expect(state.results.map(\.name) == ["Safari", "Xcode"])
+    }
+}
+
+private func buildApps(_ names: [String]) -> [InstalledApp] {
+    return names.map { InstalledApp(bundleIdentifier: "test.\($0)", name: $0, icon: NSImage()) }
 }

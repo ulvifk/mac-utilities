@@ -2,7 +2,8 @@ import Combine
 import Foundation
 import os
 
-/// Reads, writes, and watches hotkeys.json in the config directory.
+/// Reads, writes, and watches hotkeys.json in the config directory, which may be a link to a file elsewhere, in a dotfiles repository for
+/// example.
 final class HotkeyBindingsStore: ObservableObject {
     let path: String
 
@@ -11,8 +12,7 @@ final class HotkeyBindingsStore: ObservableObject {
     @Published private(set) var loadError: String?
 
     private let directory: String
-    private var directoryWatcher: DispatchSourceFileSystemObject!
-    private var fileWatcher: DispatchSourceFileSystemObject?
+    private var watchers: [DispatchSourceFileSystemObject] = []
 
     init() {
         directory = getConfigDirectory() + "/mac-utilities"
@@ -20,34 +20,39 @@ final class HotkeyBindingsStore: ObservableObject {
 
         try! FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
 
-        directoryWatcher = buildDirectoryWatcher()
-        directoryWatcher.resume()
-        refreshFileWatcher()
-
-        load()
+        watchAndLoad()
     }
 
     deinit {
-        directoryWatcher.cancel()
-        fileWatcher?.cancel()
+        cancelWatchers()
     }
 
     func add(_ binding: HotkeyBinding) {
-        save(bindings + [binding])
+        edit { $0 + [binding] }
     }
 
-    func replace(at index: Int, with binding: HotkeyBinding) {
-        var updated = bindings
-        updated[index] = binding
-        save(updated)
+    /// Puts the binding in the place of the one it is a changed copy of.
+    func update(_ binding: HotkeyBinding) {
+        edit { bindings in bindings.map { $0.id == binding.id ? binding : $0 } }
     }
 
-    func remove(at index: Int) {
-        var updated = bindings
-        updated.remove(at: index)
-        save(updated)
+    func remove(_ binding: HotkeyBinding) {
+        edit { bindings in bindings.filter { $0.id != binding.id } }
     }
 
+    /// Saves an edit from the pane, applied to what the file says now rather than to the bindings in memory, so a change of the file that was
+    /// not noticed yet is never overwritten. Reloading such a change replaces every binding, so an edit of one of the old ones does nothing.
+    private func edit(_ getEditedBindings: ([HotkeyBinding]) -> [HotkeyBinding]) {
+        load()
+        if loadError != nil { return }
+
+        let editedBindings = getEditedBindings(bindings)
+        if editedBindings == bindings { return }
+
+        save(editedBindings)
+    }
+
+    /// Written in place, not atomically: that keeps a link a link and writes the file it leads to.
     private func save(_ updated: [HotkeyBinding]) {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
@@ -77,34 +82,56 @@ final class HotkeyBindingsStore: ObservableObject {
         }
     }
 
-    /// The directory catches file creation and replacement; each replacement needs a new file watcher.
-    private func buildDirectoryWatcher() -> DispatchSourceFileSystemObject {
-        let descriptor = open(directory, O_EVTONLY)
-        let watcher = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write, queue: .main)
+    /// Runs at launch and after every change of a watched path, which can have put another file behind the path. Loads only once every path
+    /// is watched, so a change that comes too late to be loaded is noticed.
+    private func watchAndLoad() {
+        cancelWatchers()
+        watchers = buildWatchers()
 
-        watcher.setEventHandler { [weak self] in
-            guard let self else { return }
-            self.refreshFileWatcher()
-
-            self.load()
-        }
-        watcher.setCancelHandler { close(descriptor) }
-        return watcher
+        load()
     }
 
-    private func refreshFileWatcher() {
-        fileWatcher?.cancel()
-        fileWatcher = nil
+    private func cancelWatchers() {
+        for watcher in watchers {
+            watcher.cancel()
+        }
+    }
 
+    /// Watches every folder where replacing an entry changes what the file says, its own and, while it is a link, those of the files it leads
+    /// to, and then the file itself, for edits in place.
+    /// e.g. config/hotkeys.json -> dotfiles/hotkeys.json: config, dotfiles, config/hotkeys.json
+    ///
+    /// The order matters, as git may be replacing the file meanwhile, deleting it before it creates and writes the new one: a folder is watched
+    /// before the link in it is read, and all of them before the file is opened. A file missing then, or replaced later, is reported by its
+    /// folder.
+    private func buildWatchers() -> [DispatchSourceFileSystemObject] {
+        var watchers = [buildWatcher(path: directory)]
+        var folder = directory
+        var file = path
+
+        for _ in 0..<MAXSYMLINKS {
+            guard let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: file) else { break }
+
+            file = destination.hasPrefix("/") ? destination : folder + "/" + destination
+            folder = (file as NSString).deletingLastPathComponent
+            watchers.append(buildWatcher(path: folder))
+        }
+
+        watchers.append(buildWatcher(path: path))
+        return watchers.compactMap { $0 }
+    }
+
+    /// Nil while nothing is at the path.
+    private func buildWatcher(path: String) -> DispatchSourceFileSystemObject? {
         let descriptor = open(path, O_EVTONLY)
-        if descriptor == -1 { return }
+        if descriptor == -1 { return nil }
 
         let watcher = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write, queue: .main)
-        watcher.setEventHandler { [weak self] in self?.load() }
+        watcher.setEventHandler { [weak self] in self?.watchAndLoad() }
         watcher.setCancelHandler { close(descriptor) }
-
-        fileWatcher = watcher
         watcher.resume()
+
+        return watcher
     }
 }
 
