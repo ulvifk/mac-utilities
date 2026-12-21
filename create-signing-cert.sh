@@ -3,6 +3,7 @@
 # so rebuilt apps keep their Accessibility permission.
 set -euo pipefail
 DIR=$(mktemp -d)
+trap 'rm -rf "$DIR"' EXIT # the private key in it is not encrypted, so it goes also when a step fails
 cd "$DIR"
 
 openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -keyout key.pem -out cert.pem \
@@ -12,5 +13,4 @@ openssl pkcs12 -export -inkey key.pem -in cert.pem -out cert.p12 -passout pass:x
 security import cert.p12 -k ~/Library/Keychains/login.keychain-db -P x -T /usr/bin/codesign
 security add-trusted-cert -r trustRoot -p codeSign -k ~/Library/Keychains/login.keychain-db cert.pem
 
-rm -rf "$DIR"
 security find-identity -v -p codesigning

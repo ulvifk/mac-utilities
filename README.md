@@ -108,9 +108,10 @@ off. A build run from anywhere else, such as the repository folder for the smoke
 tests, never registers itself and does not count as the first launch.
 Both scripts end a running app with SIGTERM, which quits it like the Quit button, and
 wait for it to restore what it changed, such as sleep and the previous microphone.
-`./uninstall.sh` quits the app, restores normal sleep and removes the copy and the
-sudoers line; switch the login item off first, or remove the stale entry from Login
-Items afterwards.
+`./uninstall.sh` quits the app, restores normal sleep and removes the copy, the
+sudoers line and the app's defaults, so the next install starts with the default
+settings and a first launch; `hotkeys.json` stays. Switch the login item off first, or
+remove the stale entry from Login Items afterwards.
 
 ## Build
 
@@ -124,7 +125,12 @@ open MacUtilities.app
 `build.sh` runs `swift build -c release`, wraps the binary into `MacUtilities.app`
 with the icon from `Resources/AppIcon.icns` and signs it with the "mac-utilities"
 certificate, so macOS keeps the granted Accessibility permission stable across
-rebuilds.
+rebuilds. It signs with the hardened runtime, so no other code can be loaded into the
+app, through `DYLD_INSERT_LIBRARIES` for example, and act with that permission. The
+one thing the app needs that the hardened runtime blocks is sending Apple events, for
+hotkey commands that script other apps: `Resources/MacUtilities.entitlements` allows
+it, and `NSAppleEventsUsageDescription` in the Info.plist is the text macOS shows when
+it asks for permission.
 
 Always launch with `install.sh`, the login item or `open MacUtilities.app`. Running
 the binary directly from a terminal makes the terminal the responsible process for
@@ -193,7 +199,8 @@ Sources/MacUtilities/
   Features/<Name>/    one folder per feature
 scripts/              test.sh, which runs the tests, and render-app-icon.swift, which
                       draws the app icon
-Resources/            AppIcon.icns, the rendered app icon that build.sh bundles
+Resources/            AppIcon.icns, the rendered app icon that build.sh bundles, and
+                      MacUtilities.entitlements, which it signs with
 docs/<name>/          the feature's README and screenshots
 ```
 
@@ -231,17 +238,19 @@ State changes and their causes are logged at notice level, so macOS keeps them o
 failures at error level. To read the last hour:
 
 ```sh
-log show --last 1h --predicate 'subsystem == "com.ulvifk.mac-utilities"'
+log show --last 1h --predicate 'subsystem == "com.ulvifk.mac-utilities" and process == "MacUtilities"'
 ```
 
 For live output, `log stream` takes the same predicate:
 
 ```sh
-log stream --predicate 'subsystem == "com.ulvifk.mac-utilities"'
+log stream --predicate 'subsystem == "com.ulvifk.mac-utilities" and process == "MacUtilities"'
 ```
 
-Add `and category == "keep-awake"` to the predicate for one feature. A hotkey's shell
-command is logged as private and shows as `<private>`.
+The process name leaves out the test runs, which log their fake events under the same
+subsystem. Add `and category == "keep-awake"` to the predicate for one feature. A
+hotkey's shell command and its error output are logged as private and show as
+`<private>`.
 
 ## Development
 

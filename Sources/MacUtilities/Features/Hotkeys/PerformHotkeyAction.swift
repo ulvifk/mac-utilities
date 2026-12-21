@@ -1,7 +1,7 @@
 import AppKit
 import os
 
-func performHotkeyAction(_ action: HotkeyAction, toggleKeepAwake: () -> Void) {
+func performHotkeyAction(_ action: HotkeyAction, runCommand: (String) -> Void, toggleKeepAwake: () -> Void) {
     if action.type == .runCommand {
         Logger.hotkeys.notice("Hotkey action: runCommand \(action.target, privacy: .private)")
     } else {
@@ -11,7 +11,7 @@ func performHotkeyAction(_ action: HotkeyAction, toggleKeepAwake: () -> Void) {
     switch action.type {
     case .activateApp: activateOrLaunchApp(bundleIdentifier: action.target)
     case .toggleApp: toggleApp(bundleIdentifier: action.target)
-    case .runCommand: runShellCommand(action.target)
+    case .runCommand: runCommand(action.target)
     case .toggleKeepAwake: toggleKeepAwake()
     }
 }
@@ -37,17 +37,6 @@ func toggleApp(bundleIdentifier: String) {
     }
 
     activateOrLaunchApp(bundleIdentifier: bundleIdentifier)
-}
-
-/// Through /bin/sh -c with the app's environment, output discarded, not waited for; the command outlives the app.
-func runShellCommand(_ command: String) {
-    let process = Process()
-    process.executableURL = URL(fileURLWithPath: "/bin/sh")
-    process.arguments = ["-c", command]
-    process.standardOutput = FileHandle.nullDevice
-    process.standardError = FileHandle.nullDevice
-
-    try! process.run()
 }
 
 private func getRunningApp(bundleIdentifier: String) -> NSRunningApplication? {

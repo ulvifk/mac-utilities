@@ -10,6 +10,7 @@ final class HotkeysFeature: Feature {
     let iconGradient = Gradient(colors: [.purple, .pink])
 
     private let store = HotkeyBindingsStore()
+    private let commandRunner = CommandRunner()
     private let toggleKeepAwake: () -> Void
 
     init(toggleKeepAwake: @escaping () -> Void) {
@@ -26,12 +27,14 @@ final class HotkeysFeature: Feature {
 
         if isAutorepeat(event) { return true }
 
-        DispatchQueue.main.async { performHotkeyAction(binding.action, toggleKeepAwake: self.toggleKeepAwake) }
+        DispatchQueue.main.async {
+            performHotkeyAction(binding.action, runCommand: self.commandRunner.run, toggleKeepAwake: self.toggleKeepAwake)
+        }
         return true
     }
 
     func buildSettingsSections() -> AnyView {
-        return AnyView(HotkeysSettingsView(store: store))
+        return AnyView(HotkeysSettingsView(store: store, commandRunner: commandRunner))
     }
 
     private func isRecordingShortcut() -> Bool {

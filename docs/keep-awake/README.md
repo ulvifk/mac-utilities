@@ -134,7 +134,7 @@ Keep Awake logs under the category `keep-awake`, so when it turned on and off, a
 can be read without `pmset -g log`:
 
 ```sh
-log show --last 1h --predicate 'subsystem == "com.ulvifk.mac-utilities" and category == "keep-awake"'
+log show --last 1h --predicate 'subsystem == "com.ulvifk.mac-utilities" and process == "MacUtilities" and category == "keep-awake"'
 ```
 
 It records each request with where it came from (the popover toggle, a duration chip
