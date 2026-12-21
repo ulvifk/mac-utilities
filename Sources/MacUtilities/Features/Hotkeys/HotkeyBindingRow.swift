@@ -6,9 +6,11 @@ private let appPickerWidthRange: ClosedRange<CGFloat> = 110...190
 private let keyRecorderSize = CGSize(width: 124, height: 22)
 
 /// One binding: the action, the app it acts on, the recorder showing the combo as keycaps and a remove button on one line; a command gets
-/// the full width of the line below, and the conflict warning comes last when the key is taken.
+/// the full width of the line below, with its failure under it when its last run failed, and the conflict warning comes last when the key is
+/// taken.
 struct HotkeyBindingRow: View {
     let binding: HotkeyBinding
+    let commandFailure: String?
     let conflictWarning: String?
     let installedApps: InstalledApps
     let onChange: (HotkeyBinding) -> Void
@@ -44,10 +46,18 @@ struct HotkeyBindingRow: View {
             }
 
             if binding.action.type == .runCommand {
-                TextField("Command for /bin/sh -c", text: buildTargetBinding())
+                TextField("Command for /bin/zsh -lc", text: buildTargetBinding())
                     .textFieldStyle(.roundedBorder)
                     .font(.system(.body, design: .monospaced))
                     .labelsHidden()
+
+                if let commandFailure {
+                    Label(commandFailure, systemImage: "xmark.octagon.fill")
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                        .lineLimit(3)
+                        .textSelection(.enabled)
+                }
             }
 
             if let conflictWarning {

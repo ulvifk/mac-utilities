@@ -62,22 +62,44 @@ until it parses again, so hand edits are never overwritten.
   front, launching it first when it is not running.
 - `toggleApp`: same target. Hides the app when it is frontmost, otherwise the same
   as `activateApp`.
-- `runCommand`: `target` is a command line, run through `/bin/sh -c` and not waited
-  for; it outlives the app. It runs with the app's environment, which at login is
-  launchd's (`PATH` is `/usr/bin:/bin:/usr/sbin:/sbin`), and its output is
-  discarded, so use absolute paths.
+- `runCommand`: `target` is a command line, run through `/bin/zsh -lc` and not waited
+  for; it outlives the app. See [Commands](#commands).
 - `toggleKeepAwake`: `target` is empty. Toggles Keep Awake, the same as the round
   toggle on its tile in the menu bar popover, so it turns on for the "Turn off after"
   time. Does nothing while the keep-awake feature is switched off in its settings
   pane.
 
+## Commands
+
+A command runs in a login shell, so it finds the tools on the `PATH` your login files
+set, such as Homebrew's. That shell reads `.zshenv`, `.zprofile` and `.zlogin`, and the
+system's `/etc/zprofile`, but not `.zshrc`, which is for interactive shells: a `PATH`
+entry, alias or function defined only there is missing. Put the `PATH` entry in
+`.zprofile`, or use the absolute path in the command.
+
+A command that ends with a status other than 0, or by a signal, has failed. Its row in
+the settings pane then says so, with the last line of its error output, such as "Last
+run failed with exit status 127: zsh:1: command not found: brw", until a run of the same
+command succeeds, its text is changed or the app quits. A command still running has not
+failed, however long it takes, and one put in the background with `&` is not followed.
+The failure is also logged, the command and its error output as private.
+
+Standard output is discarded. The error output goes to a temporary file without a name,
+which takes up disk space until the command ends; add `2>/dev/null` to a command that
+runs for days and writes a lot of it.
+
+macOS asks once per app whether MacUtilities may control it when a command scripts that
+app, such as `osascript -e 'tell application "Music" to playpause'`. The answer can be
+changed in System Settings > Privacy & Security > Automation.
+
 ## Settings pane
 
 One row per binding: the action, each with its own symbol; the app it acts on, for
 the app actions; the shortcut as keycaps; and a button removing the binding. A
-command gets the full width of a line under its row, and a warning comes last when
-the key is taken. Add Hotkey under the rows adds a binding; with none at all, the
-pane says "No Hotkeys" instead and offers Add Hotkey there.
+command gets the full width of a line under its row, followed by how its last run
+failed, if it did, and a warning comes last when the key is taken. Add Hotkey under
+the rows adds a binding; with none at all, the pane says "No Hotkeys" instead and
+offers Add Hotkey there.
 
 Click the shortcut, a dashed "Record Shortcut" capsule until one is recorded, and
 press the combo; the capsule reads "Press keys…" meanwhile, and the combo then shows
@@ -127,7 +149,8 @@ file exists.
 
 `Sources/MacUtilities/Features/Hotkeys/`: `HotkeysFeature` matches tapped key
 presses against the bindings and runs the action off the tap through
-`PerformHotkeyAction`; `HotkeyBindingsStore` reads and writes the file and watches
+`PerformHotkeyAction`; `CommandRunner` runs the commands and keeps the last failure of
+each, by the command's text; `HotkeyBindingsStore` reads and writes the file and watches
 it, its directory and, while it is a link, the directory it leads to;
 `HotkeyBinding`, `KeyCombo`, `ModifierKey`, `HotkeyAction` and `HotkeyActionType`
 are the file's shape, a binding also carrying an id that is not in the file and ties

@@ -5,6 +5,7 @@ import SwiftUI
 /// footer names the file, with a button revealing it in Finder.
 struct HotkeysSettingsView: View {
     @ObservedObject var store: HotkeyBindingsStore
+    @ObservedObject var commandRunner: CommandRunner
     @StateObject private var installedApps = InstalledApps()
 
     var body: some View {
@@ -35,6 +36,7 @@ struct HotkeysSettingsView: View {
         ForEach(store.bindings) { binding in
             HotkeyBindingRow(
                 binding: binding,
+                commandFailure: commandRunner.lastFailures[binding.action.target],
                 conflictWarning: getConflictWarning(for: binding, among: store.bindings),
                 installedApps: installedApps,
                 onChange: { store.update($0) },

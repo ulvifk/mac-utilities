@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds the package and wraps the binary into MacUtilities.app, signed with the "mac-utilities" certificate.
+# Builds the package and wraps the binary into MacUtilities.app, signed with the "mac-utilities" certificate and the hardened runtime, which
+# keeps other code from being loaded into the app and using its Accessibility permission.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -32,9 +33,12 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <string>APPL</string>
     <key>LSUIElement</key>
     <true/>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>A command you bound to a hotkey wants to control this app.</string>
 </dict>
 </plist>
 PLIST
 
-codesign -s mac-utilities --force "$APP"
+# The hardened runtime blocks Apple events, which hotkey commands such as osascript send in the app's name, unless the entitlement allows them.
+codesign -s mac-utilities --force --options runtime --entitlements Resources/MacUtilities.entitlements "$APP"
 echo "built $APP"
