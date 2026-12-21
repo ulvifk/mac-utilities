@@ -5,6 +5,10 @@ import AppKit
 final class SwitcherTestGlassPanel: GlassSwitcherPanel {
     private var isOrderedIn = false
 
+    init(isMotionReduced: Bool = false) {
+        super.init(isMotionReduced: { isMotionReduced })
+    }
+
     override var isVisible: Bool {
         return isOrderedIn
     }

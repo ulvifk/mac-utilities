@@ -105,7 +105,11 @@ let removalDuration: TimeInterval = 0.15
 /// How far the leaving icon's edges pull in while it fades: to half its size.
 let leavingIconShrink: CGFloat = iconSize / 4
 
-/// How long the panel stays open before the shortcut hints come in, so a quick Cmd+Tab never shows them.
+/// How long Cmd has to stay held once the list is loaded before the panel comes, so a quick switch never shows it. Counted from the end of the
+/// load, not from the press: the load holds the main thread, so a release during it is only heard afterwards. No longer than this, since whoever
+/// keeps Cmd held to pick an app waits for the load, some tens of milliseconds, and then this on top.
+let showDelay: TimeInterval = 0.1
+/// How long the panel stays open before the shortcut hints come in, so they do not flash by when the pick is made fast.
 let hintDelay: TimeInterval = 0.9
 /// The hint band growing in, and the hints and the feedback fading into each other.
 let hintFadeDuration: TimeInterval = 0.2

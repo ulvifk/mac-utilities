@@ -33,6 +33,19 @@ struct SwitcherList {
         return apps[selectedIndex]
     }
 
+    /// What is announced for the selected item: the app's name, with its Dock badge if it has one, or the window's title; e.g. "Mail, badge 3".
+    var selectedItemAnnouncement: String {
+        switch items {
+        case .windows(let windows, _):
+            return windows[selectedIndex].title
+        case .apps(let apps, _, let badges):
+            let app = apps[selectedIndex]
+            guard let badge = badges[app.processIdentifier] else { return app.name }
+
+            return "\(app.name), badge \(badge)"
+        }
+    }
+
     func selecting(_ index: Int) -> SwitcherList {
         return SwitcherList(items: items, cellsPerRow: cellsPerRow, selectedIndex: index)
     }

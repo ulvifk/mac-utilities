@@ -19,7 +19,7 @@ protocol SwitcherPanel: AnyObject {
     func resize(state: SwitcherState)
     /// Animates the app's cell out while the rest slide into place.
     func removeApp(at index: Int, state: SwitcherState)
-    /// Once the panel has stayed open a moment, so a quick Cmd+Tab never shows them.
+    /// Once the panel has stayed open a moment, so they do not flash by when the pick is made fast.
     func showHintsAfterDelay()
     /// For a moment in place of the hints.
     func showFeedback(_ feedback: SwitcherFeedback)

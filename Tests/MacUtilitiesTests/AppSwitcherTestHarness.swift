@@ -13,6 +13,8 @@ final class AppSwitcherTestHarness {
     let previewPanel: SwitcherFakePanel
     let settingsWindow: SwitcherTestSettingsWindow
     let settings: SwitcherSettings
+    let showDelay = SwitcherFakeDelay()
+    let announcer = SwitcherFakeAnnouncer()
     let feature: AppSwitcherFeature
 
     private let defaults = TestDefaults()
@@ -29,7 +31,7 @@ final class AppSwitcherTestHarness {
         settings = AppSwitcherFeatureFactory.buildSettings(defaults: defaults.buildUserDefaults())
         feature = AppSwitcherFeatureFactory.buildFeature(
             settings: settings, workspace: workspace, screen: screen, panel: panel, previewPanel: previewPanel,
-            getCommandCharacter: keyboardLayout.getCommandCharacter, environment: [:]
+            getCommandCharacter: keyboardLayout.getCommandCharacter, runAfter: showDelay.run, announcer: announcer, environment: [:]
         )
 
         feature.start()
@@ -68,6 +70,13 @@ final class AppSwitcherTestHarness {
         event.flags = []
 
         #expect(!feature.handle(type: .flagsChanged, event: event), "Command release must pass through", sourceLocation: sourceLocation)
+    }
+
+    /// The switching press with its list loaded and the panel still to come, until showDelay.end().
+    func pressAndHoldDelay(_ keyCode: Int64, modifiers: CGEventFlags = .maskCommand) async {
+        showDelay.isHeld = true
+        press(keyCode, modifiers: modifiers)
+        await letMainQueueRun()
     }
 
     /// The settings pane open and focused with Show preview checked.

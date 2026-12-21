@@ -18,13 +18,24 @@ func getWindowServerWindows(_ windowIDs: [CGWindowID]) -> [CGWindowID: WindowSer
 
     var windows: [CGWindowID: WindowServerWindow] = [:]
     for description in descriptions {
-        windows[description[kCGWindowNumber as String] as! CGWindowID] = WindowServerWindow(
-            processIdentifier: description[kCGWindowOwnerPID as String] as! pid_t,
-            layer: description[kCGWindowLayer as String] as! Int,
-            alpha: description[kCGWindowAlpha as String] as! Double,
-            isOnScreen: description[kCGWindowIsOnscreen as String] as? Bool ?? false // the key is only there while it is
-        )
+        windows[description[kCGWindowNumber as String] as! CGWindowID] = buildWindowServerWindow(description)
     }
 
     return windows
+}
+
+/// The windows on the Spaces in view, of every app and on every layer, frontmost first.
+func getOnScreenWindowsFrontToBack() -> [WindowServerWindow] {
+    let descriptions = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as! [[String: Any]]
+
+    return descriptions.map { buildWindowServerWindow($0) }
+}
+
+private func buildWindowServerWindow(_ description: [String: Any]) -> WindowServerWindow {
+    return WindowServerWindow(
+        processIdentifier: description[kCGWindowOwnerPID as String] as! pid_t,
+        layer: description[kCGWindowLayer as String] as! Int,
+        alpha: description[kCGWindowAlpha as String] as! Double,
+        isOnScreen: description[kCGWindowIsOnscreen as String] as? Bool ?? false // the key is only there while it is
+    )
 }

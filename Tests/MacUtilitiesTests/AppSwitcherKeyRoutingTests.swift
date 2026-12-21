@@ -82,6 +82,8 @@ struct AppSwitcherKeyRoutingTests {
             return
         case .opening:
             harness.press(tabKeyCode)
+        case .waitingToShow:
+            await harness.pressAndHoldDelay(tabKeyCode)
         case .listingApps:
             harness.press(tabKeyCode)
             await letMainQueueRun()
@@ -92,16 +94,18 @@ struct AppSwitcherKeyRoutingTests {
     }
 }
 
-/// What the switcher is doing when a key arrives: opening is before the list has loaded on the next main-queue turn.
+/// What the switcher is doing when a key arrives: opening is before the list has loaded on the next main-queue turn, waitingToShow
+/// from then until the panel comes.
 enum SwitcherTestPhase: CaseIterable, Sendable {
     case closed
     case opening
+    case waitingToShow
     case listingApps
     case listingWindows
 
     static let allPhases = Set(allCases)
     /// From the switching shortcut until the switcher closes.
-    static let activePhases: Set<SwitcherTestPhase> = [.opening, .listingApps, .listingWindows]
+    static let activePhases: Set<SwitcherTestPhase> = [.opening, .waitingToShow, .listingApps, .listingWindows]
 }
 
 struct SwitcherTestKeyPress: CustomTestStringConvertible, Sendable {
