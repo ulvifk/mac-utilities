@@ -18,6 +18,8 @@ final class FakePowerManagement: PowerManagement {
 
     private(set) var watchdogLaunchCount = 0
     private(set) var watchdogTerminationCount = 0
+    private(set) var earlierProcessesWithoutWatchdog: [pid_t] = [] // whose watchdogs were ended, in order
+    var otherInstance: pid_t?
     private(set) var sleepCount = 0
 
     func createAssertion(type: String) -> IOPMAssertionID {
@@ -51,6 +53,14 @@ final class FakePowerManagement: PowerManagement {
 
     func terminateLidClosedSleepWatchdog(_ watchdog: Process) {
         watchdogTerminationCount += 1
+    }
+
+    @MainActor func terminateLidClosedSleepWatchdog(launchedBy processIdentifier: pid_t) async {
+        earlierProcessesWithoutWatchdog.append(processIdentifier)
+    }
+
+    func isOtherInstance(_ processIdentifier: pid_t) -> Bool {
+        return processIdentifier == otherInstance
     }
 
     func isClosedLidCausingSleep() -> Bool {

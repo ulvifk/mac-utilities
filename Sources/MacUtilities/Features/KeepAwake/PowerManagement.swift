@@ -12,6 +12,10 @@ protocol PowerManagement {
     /// Starts a process that restores lid-closed sleep once the app has exited, however it exits.
     func launchLidClosedSleepWatchdog() -> Process
     func terminateLidClosedSleepWatchdog(_ watchdog: Process)
+    /// Ends the watchdog an earlier process of this app launched, if it still runs.
+    @MainActor func terminateLidClosedSleepWatchdog(launchedBy processIdentifier: pid_t) async
+    /// Whether the process is this app running a second time, rather than this process, an ended one or a process that got its pid since.
+    func isOtherInstance(_ processIdentifier: pid_t) -> Bool
 
     /// True when the lid is closed and macOS's own verdict is that a closed lid sleeps the Mac.
     func isClosedLidCausingSleep() -> Bool

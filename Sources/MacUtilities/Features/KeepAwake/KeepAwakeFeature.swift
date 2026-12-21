@@ -48,6 +48,37 @@ final class KeepAwakeFeature: Feature, ObservableObject {
         powerManagement.startObservingExternalPower { [unowned self] in updateSessionForChangedCondition() }
     }
 
+    /// Restores the lid-closed sleep an earlier process of this app left disabled, by a power loss or a kernel panic during a session, or by
+    /// quitting while restoring was refused. Called once at launch, also while the feature is switched off.
+    ///
+    /// - It is ended like a session of this process, so a refused restoration is shown and retried, and a session turned on meanwhile begins
+    ///   only after it.
+    /// - Sleep that another running instance disabled is left to that instance.
+    func restoreSleepLeftDisabled() {
+        guard let disabler = preferences.lidClosedSleepDisabler else { return }
+        if powerManagement.isOtherInstance(disabler) {
+            Logger.keepAwake.notice("Lid-closed sleep is disabled by another running instance, pid \(disabler, privacy: .public)")
+            return
+        }
+
+        Logger.keepAwake.notice("Restoring lid-closed sleep left disabled by process \(disabler, privacy: .public)")
+        let leftSession = KeepAwakeSession(
+            autoOff: .untilTurnedOff,
+            deactivationDate: nil,
+            keepsAwakeWithLidClosed: true,
+            preferences: preferences,
+            powerManagement: powerManagement
+        )
+        session = leftSession
+        requestDropCause = .leftDisabled
+        setMenuBarSymbol(keepAwakeSymbolName)
+
+        startTransition {
+            await leftSession.takeOver(from: disabler)
+            await self.reconcileSession()
+        }
+    }
+
     func stop(because cause: FeatureStopCause) {
         switch cause {
         case .switchedOff: dropRequest(because: .featureSwitchedOff)
@@ -130,9 +161,13 @@ final class KeepAwakeFeature: Feature, ObservableObject {
             return
         }
 
+        startTransition { await self.reconcileSession() }
+    }
+
+    private func startTransition(_ changeSession: @escaping @MainActor () async -> Void) {
         transition = Task { @MainActor in
             isChangingSession = true
-            await reconcileSession()
+            await changeSession()
             isChangingSession = false
             transition = nil
         }
@@ -221,6 +256,7 @@ final class KeepAwakeFeature: Feature, ObservableObject {
             autoOff: autoOff,
             deactivationDate: autoOff.duration.map { clock.now().addingTimeInterval($0) },
             keepsAwakeWithLidClosed: preferences.keepsAwakeWithLidClosed,
+            preferences: preferences,
             powerManagement: powerManagement
         )
     }

@@ -31,4 +31,6 @@ let controller = AppController(
 )
 application.setActivationPolicy(.accessory)
 application.delegate = controller
+let terminationSignal = quitOnTerminationSignal()
+keepAwake.restoreSleepLeftDisabled()
 application.run()

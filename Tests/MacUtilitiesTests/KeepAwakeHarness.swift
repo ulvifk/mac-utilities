@@ -34,6 +34,7 @@ final class KeepAwakeHarness {
             autoOff: .untilTurnedOff,
             deactivationDate: nil,
             keepsAwakeWithLidClosed: preferences.keepsAwakeWithLidClosed,
+            preferences: preferences,
             powerManagement: power
         )
     }

@@ -160,6 +160,24 @@ struct MicrophoneFeatureTests {
     }
 
     @Test
+    func errorStaysUntilAnotherInputBecomesTheDefault() async throws {
+        let audioInput = FakeAudioInput(devices: [builtIn, iPhone], defaultInputDeviceID: builtIn.id)
+        let feature = MicrophoneFeature(audioInput: audioInput)
+        feature.start()
+        audioInput.selectionStatus = kAudioHardwareUnspecifiedError
+        feature.selectInput(iPhone.uid)
+        try await waitForInputChange(feature)
+
+        audioInput.devices = [builtIn, iPhone, headset]
+        try audioInput.notifyInputChange()
+        #expect(feature.statusText.hasPrefix("Couldn't select microphone"), "Connecting a device hid the error")
+
+        audioInput.defaultInputDeviceID = headset.id
+        try audioInput.notifyInputChange()
+        #expect(feature.statusText == "Using \(headset.name)", "The error outlived the input it was about")
+    }
+
+    @Test
     func failedRestorationKeepsSessionForRetry() async throws {
         let audioInput = FakeAudioInput(devices: [builtIn, iPhone], defaultInputDeviceID: builtIn.id)
         let feature = MicrophoneFeature(audioInput: audioInput)

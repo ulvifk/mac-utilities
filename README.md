@@ -103,7 +103,9 @@ behavior has no record of a first launch, so its next launch counts as the first
 and registers the login item unless it is already on; switch it off once to keep it
 off. A build run from anywhere else, such as the repository folder for the smoke
 tests, never registers itself and does not count as the first launch.
-`./uninstall.sh` stops the app, restores normal sleep and removes the copy and the
+Both scripts end a running app with SIGTERM, which quits it like the Quit button, and
+wait for it to restore what it changed, such as sleep and the previous microphone.
+`./uninstall.sh` quits the app, restores normal sleep and removes the copy and the
 sudoers line; switch the login item off first, or remove the stale entry from Login
 Items afterwards.
 
@@ -172,10 +174,10 @@ Sources/MacUtilities/
                       features and the controller that hosts them
   Core/               the host: the Feature protocol, AppController (feature lifecycle,
                       pause, event dispatch, the first launch's login item), the
-                      EventTap, AppInterface and LoginItem boundaries, the CoreGraphics
-                      tap, key matching and what a key types on the current layout,
-                      Preferences, Accessibility trust, window capture for the smoke
-                      tests
+                      EventTap, AppInterface and LoginItem boundaries, quitting by the
+                      app's own buttons or SIGTERM, the CoreGraphics tap, key matching
+                      and what a key types on the current layout, Preferences,
+                      Accessibility trust, window capture for the smoke tests
   MenuBar/            the menu bar item and glyph, its popover, the tile and round
                       button row its tiles are built from, and the menu bar smoke test
   Settings/           the settings window: its sidebar, the pane selection that tells
@@ -212,8 +214,8 @@ registered in `main.swift`.
 
 The app writes to the unified log under the subsystem `com.ulvifk.mac-utilities`, with
 one category per feature: `keep-awake`, `hotkeys`, `app-switcher`, `microphone`, plus
-`core` for launch, Accessibility, the event tap, features starting and stopping and the
-first launch's login item registration.
+`core` for launch, Accessibility, the event tap, features starting and stopping, the
+first launch's login item registration, SIGTERM and quitting.
 State changes and their causes are logged at notice level, so macOS keeps them on disk;
 failures at error level. To read the last hour:
 

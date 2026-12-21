@@ -18,6 +18,8 @@ final class AppController: NSObject, NSApplicationDelegate, ObservableObject {
     @Published private(set) var enabledFeatures: [Feature] = []
     /// While paused every event passes through untouched; the features keep running.
     @Published private(set) var isPaused = false
+    /// True from the moment AppKit starts quitting, while the features clean up.
+    private(set) var isTerminating = false
 
     init(features: [Feature], preferences: Preferences, eventTap: EventTap, loginItem: LoginItem, isInstalled: Bool, interface: AppInterface) {
         self.features = features
@@ -45,6 +47,7 @@ final class AppController: NSObject, NSApplicationDelegate, ObservableObject {
     /// AppKit goes on quitting.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Logger.core.notice("Quitting")
+        isTerminating = true
         for feature in enabledFeatures {
             stop(feature, because: .quit)
         }
