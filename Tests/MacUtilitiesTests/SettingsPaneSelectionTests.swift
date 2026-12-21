@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import Testing
 @testable import MacUtilities
@@ -14,7 +15,7 @@ struct SettingsPaneSelectionTests {
     init() {
         let general = SettingsPane(
             identifier: generalPaneIdentifier, title: "General", symbolName: "gearshape", gradient: Gradient(colors: [.gray]),
-            warning: nil, view: AnyView(EmptyView()), onWindowChanged: { _ in }
+            warnings: Just(nil).eraseToAnyPublisher(), view: AnyView(EmptyView()), onWindowChanged: { _ in }
         )
         selection = SettingsPaneSelection(panes: [general, feature.pane], window: window)
     }

@@ -73,6 +73,11 @@ final class AppSwitcherFeature: Feature {
         return false
     }
 
+    /// An open switcher would stay on screen: neither Esc nor the release of Cmd reaches it any more.
+    func eventTapStopped() {
+        dismissSwitcher()
+    }
+
     func buildSettingsSections() -> AnyView {
         return AnyView(AppSwitcherSettingsView(settings: settings))
     }

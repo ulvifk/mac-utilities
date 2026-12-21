@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 let generalPaneIdentifier = "general"
@@ -9,8 +10,8 @@ struct SettingsPane {
     let title: String
     let symbolName: String
     let gradient: Gradient
-    /// Shown as a badge on the pane's row; nil for none.
-    let warning: String?
+    /// The warning now and each time it changes, shown as a badge on the pane's row; nil for none.
+    let warnings: AnyPublisher<String?, Never>
     let view: AnyView
     let onWindowChanged: (AppKit.NSWindow?) -> Void
 }

@@ -1,11 +1,9 @@
-import ApplicationServices
 import Combine
 import ServiceManagement
 import os
 
-/// What the General pane shows besides the features: the Accessibility grant and the login item, both granted outside the app and so re-read on demand.
+/// The login item as the General pane shows it; it can also be changed outside the app, so it is re-read on demand.
 final class GeneralSettingsState: ObservableObject {
-    @Published private(set) var isAccessibilityTrusted = AXIsProcessTrusted()
     @Published private(set) var loginItemStatus: SMAppService.Status
     @Published private(set) var loginItemError: String? // why macOS refused the last switch of the login item
 
@@ -17,7 +15,6 @@ final class GeneralSettingsState: ObservableObject {
     }
 
     func refresh() {
-        isAccessibilityTrusted = AXIsProcessTrusted()
         loginItemStatus = loginItem.status
         loginItemError = nil
     }

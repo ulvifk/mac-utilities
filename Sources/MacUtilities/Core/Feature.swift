@@ -22,6 +22,9 @@ protocol Feature {
     @MainActor func prepareForTermination() async
     /// Returns true when the event is swallowed and must not reach the focused app.
     func handle(type: CGEventType, event: CGEvent) -> Bool
+    /// Called while enabled, when Accessibility is taken away and the tap with it: no event arrives any more, not even the release of a key
+    /// held now, so whatever waits for one must end.
+    func eventTapStopped()
     /// The sections of the feature's settings pane, below the header with its name and switch.
     func buildSettingsSections() -> AnyView
     /// The settings window while it shows this feature's pane, nil once it does not.
@@ -35,6 +38,7 @@ extension Feature {
     func stop(because cause: FeatureStopCause) {}
     @MainActor func prepareForTermination() async {}
     func handle(type: CGEventType, event: CGEvent) -> Bool { false }
+    func eventTapStopped() {}
     func settingsWindowChanged(_ window: AppKit.NSWindow?) {}
     func buildPopoverTile() -> AnyView? { nil }
 }

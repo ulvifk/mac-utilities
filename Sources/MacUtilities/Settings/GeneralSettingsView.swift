@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The app's card with how many features are on, a warning card while the shortcuts are off for want of Accessibility, launch at login and,
-/// once they run, a calm row saying so. The grant and the login item are re-read whenever the window comes back to the front.
+/// while they run, a calm row saying so. The login item is re-read whenever the window comes back to the front.
 struct GeneralSettingsView: View {
     @ObservedObject var controller: AppController
     @ObservedObject var state: GeneralSettingsState
@@ -21,7 +21,7 @@ struct GeneralSettingsView: View {
 
             if !controller.isEventTapRunning {
                 Section {
-                    AccessibilityWarningCard(isAccessibilityAllowed: state.isAccessibilityTrusted)
+                    AccessibilityWarningCard()
                 }
             }
 

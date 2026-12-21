@@ -9,5 +9,11 @@ func requestAccessibilityTrust() {
         return
     }
 
-    Logger.core.error("Accessibility permission not granted: grant it in System Settings > Privacy & Security > Accessibility, then relaunch")
+    Logger.core.error("Accessibility permission not granted: every shortcut is off until it is, in System Settings > Privacy & Security > Accessibility")
+}
+
+/// Whether macOS allows the event tap now, which it does while Accessibility is granted. Asks macOS anew on every call, taking about 10 ms,
+/// unlike AXIsProcessTrusted, whose cached answer reportedly stays true when the app is removed from the Accessibility list.
+func isEventTapAllowed() -> Bool {
+    return CGPreflightPostEventAccess()
 }

@@ -15,6 +15,7 @@ final class CleanupRecordingFeature: Feature {
 
     private(set) var stopCount = 0
     private(set) var eventCount = 0
+    private(set) var eventTapStopCount = 0
     private(set) var cleanupCount = 0
     private(set) var didFinishCleanup = false
 
@@ -30,6 +31,10 @@ final class CleanupRecordingFeature: Feature {
     func handle(type: CGEventType, event: CGEvent) -> Bool {
         eventCount += 1
         return false
+    }
+
+    func eventTapStopped() {
+        eventTapStopCount += 1
     }
 
     func buildSettingsSections() -> AnyView {

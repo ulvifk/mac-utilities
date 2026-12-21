@@ -7,15 +7,18 @@ one login item. Swift Package, no Xcode project.
 ## Menu bar item and settings
 
 Clicking the menu bar item opens a popover in the style of Control Center, drawn as
-Liquid Glass. Its header, beside the app icon, says whether the shortcuts are live:
-"All shortcuts active" by a green dot, "Paused — keys pass through untouched" by an
-indigo one, or "Shortcuts off — see Settings" by an orange one while the event tap is
-not running. Below it sit rounded tiles, most with a round button filled with a colour
-while its tile is on: Pause Shortcuts, which lets every key press through untouched
-until it is toggled off again, then the tiles of the enabled features, such as Keep
-Awake or the App Switcher's Batch Quit.
-Settings… (Cmd+,) opens the settings window, on General while the shortcuts are off,
-and Quit (Cmd+Q) quits.
+Liquid Glass. Its header, beside the app icon, says whether the shortcuts are live: "All
+shortcuts active" by a green dot, "Paused — keys pass through untouched" by an indigo
+one, "Shortcuts off — see Settings" by an orange one while Accessibility is not granted,
+or "Blocked — an app has Secure Input on" by an orange one while macOS withholds key
+presses from the app because another one, such as a terminal with Secure Keyboard Entry,
+asked for that. The menu bar icon, the app's glyph or Keep Awake's cup, is dimmed while
+the shortcuts are paused or off, not for Secure Input, which any password field turns on
+for a moment. Below the header sit rounded tiles, most with a round button filled with a
+colour while its tile is on: Pause Shortcuts, which lets every key press through
+untouched until it is toggled off again, then the tiles of the enabled features, such as
+Keep Awake or the App Switcher's Batch Quit. Settings… (Cmd+,) opens the settings
+window, on General while the shortcuts are off, and Quit (Cmd+Q) quits.
 
 Showing the popover activates the app, so it takes clicks and keys at once. A click
 elsewhere, another click on the item or Esc closes it; after Esc the app that was in
@@ -36,14 +39,14 @@ off across launches; the rest of its pane is faded and disabled until it is back
 General opens with the app's card: how many features are on, and each feature's icon,
 faded while it is off, which opens its pane when clicked. Below it are a "Launch at
 login" switch, which the app switches on by itself on its first launch only and which
-says why under it when macOS refuses the change, and the Accessibility grant. The
-event tap every shortcut depends on needs the grant and is only created at launch, so
-until it runs a warning card sits above them and the General row in the sidebar
-carries a warning badge. While the grant is missing, the card says no shortcut works
-without it and has a button to the Privacy & Security > Accessibility pane; once
-granted, it offers Reopen MacUtilities, which quits the app and opens it again. With
-the tap running, a checkmark row says access is allowed. The grant is re-checked
-whenever the window comes back to the front. Every change applies immediately.
+says why under it when macOS refuses the change, and the Accessibility grant, which the
+event tap every shortcut depends on needs. While it is missing, a warning card above
+them says no shortcut works without it and has a button to the Privacy & Security >
+Accessibility pane, and the General row in the sidebar carries a warning badge; while
+it is there, a checkmark row says access is allowed. The app checks the grant every
+second, so the shortcuts start within about a second of granting it and the warnings
+come back when it is taken away, neither needing a relaunch. Every change applies
+immediately.
 
 ## Features
 
@@ -173,13 +176,15 @@ Sources/MacUtilities/
   main.swift          assembles the app: the preferences, the menu bar interface, the
                       features and the controller that hosts them
   Core/               the host: the Feature protocol, AppController (feature lifecycle,
-                      pause, event dispatch, the first launch's login item), the
+                      pause, event dispatch, whether the shortcuts work as a
+                      ShortcutsStatus, the first launch's login item), the
                       EventTap, AppInterface and LoginItem boundaries, quitting by the
                       app's own buttons or SIGTERM, the CoreGraphics tap, key matching
                       and what a key types on the current layout, Preferences,
                       Accessibility trust, window capture for the smoke tests
-  MenuBar/            the menu bar item and glyph, its popover, the tile and round
-                      button row its tiles are built from, and the menu bar smoke test
+  MenuBar/            the menu bar item, its icon and glyph, its popover, the tile and
+                      round button row its tiles are built from, and the menu bar
+                      smoke test
   Settings/           the settings window: its sidebar, the pane selection that tells
                       features when their pane is visible, the header and switch opening
                       every feature's pane, the General pane, the icon tiles and keycaps
@@ -198,7 +203,8 @@ stored under), a `displayName`, a one-sentence `summary`, an `iconSymbolName` an
 `buildSettingsSections() -> AnyView`, the sections of its settings pane below the
 header. The rest have defaults that do nothing, so a feature implements only what it
 needs: `start()` and `stop()`, `handle(type:event:) -> Bool`, which swallows the event
-when it returns `true`, `prepareForTermination()` for cleanup Quit waits on,
+when it returns `true`, `eventTapStopped()` to end what waits for a key once no more
+arrive, `prepareForTermination()` for cleanup Quit waits on,
 `settingsWindowChanged(_:)`, the settings window while it shows the feature's pane,
 and `buildPopoverTile() -> AnyView?`, its tile in the menu bar popover while it is
 enabled; a tile observes its feature or the stores it shows and keeps itself current.
@@ -206,10 +212,14 @@ The popover lists the tiles in the features' order. The core tap hands every key
 and modifier change to the enabled features in order; the first one returning `true`
 swallows the event. macOS disables a tap that answers too slowly; the core re-enables it
 at once and hands the features the modifiers held by then, since a release in between
-went unheard. Enabled features are stopped when the app quits.
-Switched-off features are stored in UserDefaults under `disabledFeatures`, so a
-feature runs until it is switched off, new ones included. New features are
-registered in `main.swift`.
+went unheard. When Accessibility is taken away it removes the tap instead, since one
+left behind can keep all input from reaching any app, and creates it again once access
+is back. `SystemEventTap` finds out by asking macOS every second with
+`CGPreflightPostEventAccess`, which reads the grant anew each time: there is no
+documented notification, macOS may not disable the tap first, and `AXIsProcessTrusted`
+answers from a cache. Enabled features are stopped when the app quits. Switched-off
+features are stored in UserDefaults under `disabledFeatures`, so a feature runs until it
+is switched off, new ones included. New features are registered in `main.swift`.
 
 ## Reading the log
 

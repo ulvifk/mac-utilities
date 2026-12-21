@@ -1,20 +1,58 @@
+import Carbon
 import CoreGraphics
 import os
 
-/// The session-wide CoreGraphics tap. Starting it first asks for Accessibility, which the tap needs. macOS disables a tap whose callback is
-/// slow; this one re-enables itself when that happens and hands on the modifiers held by then, since their changes meanwhile went unheard.
+/// A tap that outlives the Accessibility grant can keep all input from reaching any app, so this is also about how long that can last.
+private let permissionCheckInterval: TimeInterval = 1
+
+/// The session-wide CoreGraphics tap. Starting it first asks for Accessibility, which the tap needs. From then on it checks the permission every
+/// second, removing the tap when it is gone and creating it when it is back: macOS does not reliably say when it changes. macOS disables a
+/// tap whose callback is slow; this one re-enables itself when that happens and hands on the modifiers held by then, since their changes
+/// meanwhile went unheard.
 final class SystemEventTap: EventTap {
     private var handle: ((CGEventType, CGEvent) -> Bool)!
-    private var tap: CFMachPort?
+    private var onRunningChanged: ((Bool) -> Void)!
 
-    var isRunning: Bool {
-        return tap != nil
+    private var tap: CFMachPort?
+    private var permissionTimer: DispatchSourceTimer!
+
+    var isSecureInputOn: Bool {
+        return IsSecureEventInputEnabled()
     }
 
-    func start(handle: @escaping (CGEventType, CGEvent) -> Bool) {
+    func start(handle: @escaping (CGEventType, CGEvent) -> Bool, onRunningChanged: @escaping (Bool) -> Void) {
         self.handle = handle
-        requestAccessibilityTrust()
+        self.onRunningChanged = onRunningChanged
 
+        requestAccessibilityTrust()
+        updateTap(isAllowed: isEventTapAllowed())
+        checkPermissionRegularly()
+    }
+
+    /// Asks on another queue, so the main one, which every key press waits on, never waits for the answer.
+    private func checkPermissionRegularly() {
+        permissionTimer = DispatchSource.makeTimerSource(queue: .global(qos: .userInitiated))
+        permissionTimer.schedule(deadline: .now() + permissionCheckInterval, repeating: permissionCheckInterval)
+        permissionTimer.setEventHandler { [unowned self] in
+            let isAllowed = isEventTapAllowed()
+            DispatchQueue.main.async { self.updateTap(isAllowed: isAllowed) }
+        }
+        permissionTimer.resume()
+    }
+
+    private func updateTap(isAllowed: Bool) {
+        let isRunning = tap != nil
+        if isAllowed == isRunning { return }
+
+        if isAllowed {
+            createTap()
+        } else {
+            removeTap()
+        }
+    }
+
+    /// macOS may still refuse the tap right after the permission came back; the next check then tries again.
+    private func createTap() {
         let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.flagsChanged.rawValue)
         let tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
@@ -26,7 +64,7 @@ final class SystemEventTap: EventTap {
         )
 
         guard let tap else {
-            Logger.core.error("Event tap not created: every shortcut is off until Accessibility permission is granted and the app is relaunched")
+            Logger.core.error("Event tap refused although Accessibility permission is granted: every shortcut is off, trying again")
             return
         }
 
@@ -35,10 +73,24 @@ final class SystemEventTap: EventTap {
         CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
         Logger.core.notice("Event tap created")
+        onRunningChanged(true)
+    }
+
+    /// Invalidating the port takes the tap out of the event stream at once, along with its run loop source.
+    private func removeTap() {
+        CFMachPortInvalidate(tap!)
+        tap = nil
+        Logger.core.error("Accessibility permission lost: event tap removed, every shortcut is off until it is granted again")
+        onRunningChanged(false)
     }
 
     fileprivate func handleEvent(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         if isTapDisabled(type) {
+            if !isEventTapAllowed() {
+                DispatchQueue.main.async { self.updateTap(isAllowed: false) } // not in here, the port's own callback
+                return Unmanaged.passUnretained(event)
+            }
+
             CGEvent.tapEnable(tap: tap!, enable: true)
             Logger.core.notice("Event tap disabled by the system (\(String(describing: type), privacy: .public)), re-enabled")
             _ = handle(.flagsChanged, buildCurrentModifiersEvent())

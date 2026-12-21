@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 @testable import MacUtilities
 
@@ -9,7 +10,7 @@ final class WindowRecordingPane {
     var pane: SettingsPane {
         return SettingsPane(
             identifier: "test-feature", title: "Test Feature", symbolName: "square", gradient: Gradient(colors: [.blue]),
-            warning: nil, view: AnyView(EmptyView()), onWindowChanged: { [unowned self] window in self.reportedWindows.append(window) }
+            warnings: Just(nil).eraseToAnyPublisher(), view: AnyView(EmptyView()), onWindowChanged: { [unowned self] window in self.reportedWindows.append(window) }
         )
     }
 }

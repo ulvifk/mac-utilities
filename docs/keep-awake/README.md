@@ -196,7 +196,8 @@ drive the feature in-process on `FakePowerManagement` and `FakeWallClock`, with
 preferences in a throwaway defaults domain; the watchdog test runs the real shell
 script against a fake `sudo`.
 
-App-owned Quit and reopening requests use `ApplicationTermination` to enter AppKit
-through its run loop, so queued UI actions finish before deferred Quit waits for
-cleanup. So does SIGTERM. A request made while the app is already quitting is ignored:
-AppKit would otherwise end the app at once, before the cleanup is done. Native system termination requests use the same deferred cleanup.
+App-owned Quit requests use `ApplicationTermination` to enter AppKit through its run
+loop, so queued UI actions finish before deferred Quit waits for cleanup. So does
+SIGTERM. A request made while the app is already quitting is ignored: AppKit would
+otherwise end the app at once, before the cleanup is done. Native system termination
+requests use the same deferred cleanup.

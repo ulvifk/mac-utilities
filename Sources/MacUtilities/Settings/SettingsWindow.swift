@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// The settings window, kept around across closes; its title follows the selected pane. The app is an accessory, so opening it activates the
@@ -64,7 +65,7 @@ final class SettingsWindow: NSWindow, NSToolbarDelegate {
             title: "General",
             symbolName: generalIconSymbolName,
             gradient: generalIconGradient,
-            warning: getGeneralWarning(controller: controller),
+            warnings: controller.$isEventTapRunning.map(getGeneralWarning).eraseToAnyPublisher(),
             view: AnyView(generalView),
             onWindowChanged: { _ in }
         )
@@ -75,16 +76,15 @@ final class SettingsWindow: NSWindow, NSToolbarDelegate {
                 title: feature.displayName,
                 symbolName: feature.iconSymbolName,
                 gradient: feature.iconGradient,
-                warning: nil,
+                warnings: Just(nil).eraseToAnyPublisher(),
                 view: AnyView(FeatureSettingsPane(controller: controller, feature: feature)),
                 onWindowChanged: feature.settingsWindowChanged
             )
         }
     }
+}
 
-    /// The event tap is created only at launch, so this holds for the window's life.
-    private func getGeneralWarning(controller: AppController) -> String? {
-        if controller.isEventTapRunning { return nil }
-        return "Shortcuts are off until Accessibility is allowed and MacUtilities reopened"
-    }
+private func getGeneralWarning(isEventTapRunning: Bool) -> String? {
+    if isEventTapRunning { return nil }
+    return "Shortcuts are off until Accessibility is allowed"
 }

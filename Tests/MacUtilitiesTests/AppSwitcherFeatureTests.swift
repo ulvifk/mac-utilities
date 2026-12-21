@@ -115,6 +115,42 @@ struct AppSwitcherFeatureTests {
         await harness.finish()
     }
 
+    /// Accessibility taken away: neither Esc nor the release of Cmd would reach the switcher any more.
+    @Test(arguments: [false, true])
+    func losingTheEventTapClosesTheOpenSwitcher(listingWindows: Bool) async {
+        let harness = AppSwitcherTestHarness()
+        let keyCode = Self.getSwitchingKeyCode(listingWindows: listingWindows)
+
+        harness.press(keyCode)
+        await letMainQueueRun()
+        #expect(harness.panel.isVisible)
+
+        harness.feature.eventTapStopped()
+        #expect(!harness.panel.isVisible, "The switcher stayed on screen with no key left to close it")
+
+        harness.releaseCommand()
+        await letMainQueueRun()
+        harness.expectNoActivation()
+
+        harness.press(keyCode)
+        await letMainQueueRun()
+        #expect(harness.panel.isVisible, "The switcher does not open once the tap is back")
+        await harness.finish()
+    }
+
+    @Test
+    func losingTheEventTapCancelsAnOpening() async {
+        let harness = AppSwitcherTestHarness()
+
+        harness.press(tabKeyCode)
+        harness.feature.eventTapStopped()
+        await letMainQueueRun()
+
+        #expect(harness.log.shownStates.isEmpty, "The switcher opened with no key left to close it")
+        harness.expectNoActivation()
+        await harness.finish()
+    }
+
     @Test(arguments: [false, true])
     func quickCommandRelease(listingWindows: Bool) async {
         let harness = AppSwitcherTestHarness()

@@ -7,7 +7,7 @@ let preferences = Preferences(defaults: .standard)
 let loginItem = SMAppService.mainApp
 let interface = MenuBarInterfaceFactory.buildInterface(loginItem: loginItem)
 
-let keepAwake = KeepAwakeFeatureFactory.buildFeature(setMenuBarSymbol: interface.setMenuBarSymbol)
+let keepAwake = KeepAwakeFeatureFactory.buildFeature(setMenuBarSymbol: interface.menuBarIcon.setSymbol)
 let hotkeys = HotkeysFeature(toggleKeepAwake: {
     if !preferences.isFeatureEnabled(keepAwake.identifier) {
         Logger.hotkeys.notice("Keep Awake hotkey ignored: Keep Awake is switched off")
