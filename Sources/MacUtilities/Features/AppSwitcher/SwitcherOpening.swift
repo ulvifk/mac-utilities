@@ -3,7 +3,7 @@
 final class SwitcherOpening {
     /// Set by the first press: Cmd+` lists the frontmost app's windows, Cmd+Tab the apps.
     let listsWindows: Bool
-    /// How far the selection moves from the first item once the list is loaded; e.g. Tab, Tab, Shift+Tab -> 1.
+    /// How far the presses move the selection on from the frontmost app or window; e.g. Tab, Tab, Shift+Tab -> 1.
     private(set) var pendingAdvance = 0
     private(set) var isCommandReleased = false
 

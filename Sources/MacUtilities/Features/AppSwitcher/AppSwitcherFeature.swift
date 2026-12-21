@@ -17,22 +17,27 @@ final class AppSwitcherFeature: Feature {
     private let thumbnailCache: WindowThumbnailCache
     private let panel: SwitcherPanel
     private let preview: SwitcherPreview
+    /// [key code] -> the character the key types with Cmd held on the current keyboard layout
+    private let getCommandCharacter: (Int64) -> String
     private let smokeTest: AppSwitcherSmokeTest?
 
     private var phase = SwitcherPhase.closed
+    /// Of the last key press, when it was swallowed; nil once another press was passed on.
+    private var swallowedKeyCode: Int64?
     /// Renewed when the feature stops.
     private let featureSession = SwitcherSession()
     /// Renewed when an opening starts and when the switcher closes.
     private let switcherSession = SwitcherSession()
 
     init(workspace: SwitcherWorkspace, settings: SwitcherSettings, listLoader: SwitcherListLoader, thumbnailCache: WindowThumbnailCache, panel: SwitcherPanel,
-         preview: SwitcherPreview, smokeTest: AppSwitcherSmokeTest?) {
+         preview: SwitcherPreview, getCommandCharacter: @escaping (Int64) -> String, smokeTest: AppSwitcherSmokeTest?) {
         self.workspace = workspace
         self.settings = settings
         self.listLoader = listLoader
         self.thumbnailCache = thumbnailCache
         self.panel = panel
         self.preview = preview
+        self.getCommandCharacter = getCommandCharacter
         self.smokeTest = smokeTest
 
         panel.onCellClicked = { [unowned self] index in self.activateClickedCell(index) }
@@ -58,7 +63,7 @@ final class AppSwitcherFeature: Feature {
 
     func handle(type: CGEventType, event: CGEvent) -> Bool {
         if type == .keyDown {
-            return handleKeyDown(getSwitcherShortcut(keyCode: event.getIntegerValueField(.keyboardEventKeycode), flags: event.flags))
+            return handleKeyDown(event)
         }
 
         if type == .flagsChanged {
@@ -110,20 +115,48 @@ final class AppSwitcherFeature: Feature {
     // MARK: events
 
     /// Never does real work: macOS disables a tap whose callback is slow, and the keystroke then falls through to the Dock.
-    private func handleKeyDown(_ shortcut: SwitcherShortcut?) -> Bool {
-        guard let shortcut else { return false }
+    private func handleKeyDown(_ event: CGEvent) -> Bool {
+        let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+        let shortcut = getSwitcherShortcut(keyCode: keyCode, flags: event.flags, getCommandCharacter: getCommandCharacter)
 
+        let isSwallowed = handlePress(shortcut, keyCode: keyCode, isRepeat: isAutorepeat(event))
+        swallowedKeyCode = isSwallowed ? keyCode : nil
+
+        return isSwallowed
+    }
+
+    /// Returns true when the press is swallowed:
+    /// - from the switching shortcut until the switcher closes every press is, a switcher shortcut or not: passed on, Cmd+S would act on the
+    ///   app behind the panel
+    /// - once it has closed, the repeats of a key still held from then are: Cmd+Q quitting the only listed app closes the switcher, and its
+    ///   repeats would quit the app then in front
+    private func handlePress(_ shortcut: SwitcherShortcut?, keyCode: Int64, isRepeat: Bool) -> Bool {
         switch phase {
         case .closed:
+            if isRepeatOfSwallowedPress(keyCode: keyCode, isRepeat: isRepeat) { return true }
             return handleShortcutWhileClosed(shortcut)
         case .opening(let opening):
-            return handleShortcutWhileOpening(shortcut, opening: opening)
+            handleShortcutWhileOpening(shortcut, opening: opening)
+            return true
         case .open(let list):
-            return handleShortcutWhileOpen(shortcut, list: list)
+            guard let shortcut else { return true }
+            if isIgnoredRepeat(shortcut, isRepeat: isRepeat) { return true }
+            handleShortcutWhileOpen(shortcut, list: list)
+            return true
         }
     }
 
-    private func handleShortcutWhileClosed(_ shortcut: SwitcherShortcut) -> Bool {
+    private func isRepeatOfSwallowedPress(keyCode: Int64, isRepeat: Bool) -> Bool {
+        if !isRepeat { return false }
+        return keyCode == swallowedKeyCode
+    }
+
+    private func isIgnoredRepeat(_ shortcut: SwitcherShortcut, isRepeat: Bool) -> Bool {
+        if !isRepeat { return false }
+        return !shortcut.repeatsWhileHeld
+    }
+
+    private func handleShortcutWhileClosed(_ shortcut: SwitcherShortcut?) -> Bool {
         switch shortcut {
         case .switchApps(let backward):
             requestOpening(listingWindows: false, backward: backward)
@@ -136,17 +169,16 @@ final class AppSwitcherFeature: Feature {
         }
     }
 
-    /// Presses arriving before the panel is up only advance the selection it opens with.
-    private func handleShortcutWhileOpening(_ shortcut: SwitcherShortcut, opening: SwitcherOpening) -> Bool {
+    /// Presses arriving before the panel is up only advance the selection it opens with; the other shortcuts do nothing, as nothing shows yet
+    /// which app they would act on.
+    private func handleShortcutWhileOpening(_ shortcut: SwitcherShortcut?, opening: SwitcherOpening) {
         switch shortcut {
         case .cancel:
             dismissSwitcher()
-            return true
         case .switchApps(let backward), .switchWindows(let backward):
             opening.addPress(backward: backward)
-            return true
         default:
-            return false
+            break
         }
     }
 
@@ -171,7 +203,7 @@ final class AppSwitcherFeature: Feature {
             return
         }
 
-        let selectedList = list.advancing(by: opening.pendingAdvance)
+        let selectedList = list.advancing(by: getOpeningStep(opening, list: list))
         if opening.isCommandReleased {
             activateSelection(of: selectedList)
             return
@@ -180,10 +212,28 @@ final class AppSwitcherFeature: Feature {
         showSwitcher(selectedList)
     }
 
-    /// The other list's switching shortcut is swallowed while the panel is open: passed on, Cmd+Tab would open the system switcher over the
-    /// panel and Cmd+` would cycle the windows of the app behind it. While windows are listed the app shortcuts are swallowed too: passed on,
-    /// they would act on the app behind the panel.
-    private func handleShortcutWhileOpen(_ shortcut: SwitcherShortcut, list: SwitcherList) -> Bool {
+    /// How far the presses move the selection from the first item. That is the frontmost app or window, unless the frontmost app is not
+    /// listed: without a window, hidden by the filter or no regular app. Then the first item is already the app used before it, so the first
+    /// forward press lands there; e.g. Tab, Tab -> 1 instead of 2.
+    private func getOpeningStep(_ opening: SwitcherOpening, list: SwitcherList) -> Int {
+        if opening.pendingAdvance <= 0 { return opening.pendingAdvance }
+        if isFrontmostListed(list) { return opening.pendingAdvance }
+
+        return opening.pendingAdvance - 1
+    }
+
+    private func isFrontmostListed(_ list: SwitcherList) -> Bool {
+        switch list.items {
+        case .windows:
+            return true
+        case .apps(let apps, _, _):
+            let frontmostProcessIdentifier = workspace.getRecentlyActiveProcessIdentifiers().first
+            return apps.contains { $0.processIdentifier == frontmostProcessIdentifier }
+        }
+    }
+
+    /// The other list's switching shortcut does nothing, and neither do the app shortcuts while windows are listed.
+    private func handleShortcutWhileOpen(_ shortcut: SwitcherShortcut, list: SwitcherList) {
         switch shortcut {
         case .switchApps(let backward):
             if !list.isListingWindows { showSelection(list.advancing(by: backward ? -1 : 1)) }
@@ -212,8 +262,6 @@ final class AppSwitcherFeature: Feature {
         case .toggleWhitelisted, .toggleFilter, .batchQuit, .quit, .hide:
             break
         }
-
-        return true
     }
 
     private func toggleSelectedAppWhitelisted(_ list: SwitcherList) {
@@ -225,8 +273,10 @@ final class AppSwitcherFeature: Feature {
         showFeedback(listed ? .addedToWhitelist : .removedFromWhitelist)
     }
 
+    /// Does nothing on Finder.
     private func quitSelectedApp(_ list: SwitcherList) {
         let app = list.selectedApp
+        if !isQuittable(bundleIdentifier: app.bundleIdentifier) { return }
 
         app.terminate()
         showFeedback(.quittingApp(name: app.name))

@@ -201,6 +201,24 @@ final class SwitcherAppearanceTests {
         }
     }
 
+    // MARK: shortcut hints
+
+    /// Finder is no app Cmd+Q quits.
+    @Test(arguments: [("test.app.0", true), ("com.apple.finder", false)])
+    func quitHintIsLeftOutForFinder(bundleIdentifier: String, expected: Bool) throws {
+        let apps = (0..<12).map { workspace.buildApp(index: $0) } // wide enough for every hint
+        apps[0].bundleIdentifier = bundleIdentifier
+        let content = SwitcherPanelContent()
+        content.rebuild(state: buildState(apps: apps, dimHiddenApps: true, whitelisted: []), glassStore: panelGlass, showsHintsAtOnce: true)
+
+        let container = try #require(content.glass?.contentView)
+        let hintBand = try #require(container.subviews.first { $0 is HintBandView }, "The content built no hint band")
+        let texts = getTexts(in: hintBand)
+
+        #expect(texts.contains("Quit") == expected, "Wrong hints: \(texts)")
+        #expect(texts.contains("Batch Quit") && texts.contains("Cancel"), "The other hints are missing: \(texts)")
+    }
+
     // MARK: Dock badges
 
     /// In the plain and the card layout, with the whitelist filter on and off: a badged app's cell has the capsule with the Dock's text at its
@@ -425,6 +443,13 @@ final class SwitcherAppearanceTests {
 
     private func getText(of badge: DockBadgeView, sourceLocation: SourceLocation = #_sourceLocation) throws -> String {
         return try getLabel(of: badge, sourceLocation: sourceLocation).stringValue
+    }
+
+    /// Of every label in the view, at any depth.
+    private func getTexts(in view: NSView) -> [String] {
+        if let label = view as? NSTextField { return [label.stringValue] }
+
+        return view.subviews.flatMap { getTexts(in: $0) }
     }
 
     private func buildSettingsWindow() -> NSWindow {

@@ -6,6 +6,7 @@ import Testing
 final class SwitcherFakeWorkspace: SwitcherWorkspace {
     var runningApps: [SwitcherFakeApp] = []
     var recentProcessIdentifiers: [pid_t] = []
+    var windowlessProcessIdentifiers: Set<pid_t> = []
     /// Listed for whichever app is asked.
     var windows: [SwitcherFakeWindow] = []
     var onBringToFront: (SwitcherFakeWindow) -> Void = { _ in }
@@ -74,7 +75,7 @@ final class SwitcherFakeWorkspace: SwitcherWorkspace {
 
     func getAppsWithWindows(_ apps: [SwitcherApp]) -> [SwitcherApp] {
         appsWithWindowsQueryCount += 1
-        return apps
+        return apps.filter { !windowlessProcessIdentifiers.contains($0.processIdentifier) }
     }
 
     func getFrontmostApp() -> SwitcherApp {

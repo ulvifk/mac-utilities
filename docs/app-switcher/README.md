@@ -48,6 +48,14 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
 - Up / Down arrow move the selection to the icon drawn nearest above or below it,
   wrapping between the top and bottom rows; of two equally near icons, the left one.
 - Click an icon to switch to it.
+- From the switching shortcut until the switcher closes, no key press reaches the app
+  behind the panel: a key that is no switcher shortcut does nothing, and before the
+  panel is up only the switching shortcuts and Esc count. Holding Tab, ` or an arrow
+  keeps moving the selection; the shortcuts acting on apps act once per press. The
+  repeats of a key still held when the switcher closes are swallowed too.
+- The letters of the shortcuts go by the character the key types with Cmd held on the
+  current keyboard layout, as in menus, so Cmd+Q is the Q of an AZERTY keyboard too.
+  Tab, `, the arrows and Esc go by their place on the keyboard.
 - Apps are listed most recently used first: the app frontmost when the switcher was
   last switched on counts as used then, and each app activated since as used when it was
   activated. Switching the App Switcher off and on again starts over from the frontmost
@@ -55,7 +63,10 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
   items, follow them in the order macOS lists them; so does an app that quit and was
   opened again without being activated. Each running instance of an app is listed
   in its own place, so a quick Cmd+Tab goes to the app used before, even when the
-  frontmost app has a second instance.
+  frontmost app has a second instance. It does so too when the frontmost app is not
+  listed, having no window, being hidden by the filter or being a menu bar app: the app
+  used before is then the first one listed, and Cmd+Tab starts there instead of at the
+  second one. Cmd+Shift+Tab starts at the last one either way.
 - Apps without open windows are left out, each instance by its own windows. Windows on
   every Space count, other displays' and full-screen ones included, so the list is the
   same on every Space, as with the native switcher. Switching to an app whose windows
@@ -116,6 +127,8 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
   has actually quit, so an app asking for confirmation stays listed. Its icon fades and
   shrinks out while the others slide together and the panel shrinks around them; the
   highlight stays on the same app, or moves to a neighbour when that was the one quit.
+  On Finder it does nothing: quitting it closes every Finder window and the desktop
+  icons.
 - Cmd+Shift+Q while the switcher is open runs Batch Quit, the same as the settings
   button and the popover tile: it quits the running apps on the Batch Quit list, or
   with Quit set to Unlisted apps every running regular app not on it. Shift held to
@@ -145,10 +158,10 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
   bottom edge, its top edge and the icons staying in place, and a dark tray fades in
   there with the shortcuts, each key in a keycap and worded for the selection: ⌘W Add
   to Whitelist or Remove from Whitelist, ⌘F Turn Filter On or Turn Filter Off by the
-  filter switch, ⌘H Hide (left out for a hidden app), ⌘Q Quit, ⇧⌘Q Batch Quit and esc
-  Cancel. A quick Cmd+Tab never shows it. The tray is centered and stays inside the
-  panel: a hint that does not fit is left out, the ones earlier in that list kept
-  longest, so a panel one icon wide still offers the shortest, ⌘Q Quit.
+  filter switch, ⌘H Hide (left out for a hidden app), ⌘Q Quit (left out for Finder),
+  ⇧⌘Q Batch Quit and esc Cancel. A quick Cmd+Tab never shows it. The tray is centered
+  and stays inside the panel: a hint that does not fit is left out, the ones earlier in
+  that list kept longest, so a panel one icon wide still offers the shortest, ⌘Q Quit.
 - Each shortcut says what it did for 1.2 seconds in the hints' place, on a tray of its
   own: Added to Whitelist or Removed from Whitelist; Showing Whitelist or Showing All
   Apps, or No Whitelisted Apps Open when the filter was turned on with none of them to
@@ -204,9 +217,10 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
 `Sources/MacUtilities/Features/AppSwitcher/`, built by `AppSwitcherFeatureFactory`:
 
 - `AppSwitcherFeature` coordinates: it turns each tapped key into a `SwitcherShortcut`
-  (`getSwitcherShortcut`, pure over key code and modifiers) and acts on it by its
-  `SwitcherPhase`: closed, a `SwitcherOpening` collecting the presses that arrive before
-  the list is loaded, or open on a `SwitcherList`. The tap callback never does real
+  (`getSwitcherShortcut`, pure over key code, modifiers and the layout's characters,
+  which `Core/KeyTranslation.swift` looks up) and acts on it by its `SwitcherPhase`:
+  closed, a `SwitcherOpening` collecting the presses that arrive before the list is
+  loaded, or open on a `SwitcherList`. The tap callback never does real
   work; everything is queued on the main queue through `SwitcherSession`s, renewed when
   the feature stops, when an opening starts or the switcher closes, and when the
   preview hides, so queued work for a panel or state that is gone does nothing.
@@ -255,7 +269,8 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
 `Tests/MacUtilitiesTests/` test it in-process: `AppSwitcherFeatureTests`,
 `AppSwitcherKeyRoutingTests` (which presses are swallowed in each phase),
 `AppSwitcherOpenPanelTests` and `AppSwitcherPreviewTests` drive the feature through
-`AppSwitcherTestHarness` on fakes of the boundaries (`SwitcherFake*`).
+`AppSwitcherTestHarness` on fakes of the boundaries and the keyboard layout
+(`SwitcherFake*`).
 `SwitcherAppearanceTests` run the real `GlassSwitcherPanel` as `SwitcherTestGlassPanel`,
 whose ordering in and out only flips `isVisible`, so no window reaches the screen (the
 panel class is not `final` for this), and draw the rest into a `SwitcherPanelContent`.

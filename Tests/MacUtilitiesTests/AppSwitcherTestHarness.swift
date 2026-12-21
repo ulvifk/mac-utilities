@@ -17,8 +17,8 @@ final class AppSwitcherTestHarness {
 
     private let defaults = TestDefaults()
 
-    /// That many running apps, each with a window, all activated in order.
-    init(itemCount: Int = 3) {
+    /// That many running apps, each with a window, the first one frontmost and each one last active before the one it follows.
+    init(itemCount: Int = 3, keyboardLayout: SwitcherFakeKeyboardLayout = .us) {
         _ = NSApplication.shared.setActivationPolicy(.prohibited)
 
         workspace = SwitcherFakeWorkspace(itemCount: itemCount)
@@ -28,7 +28,8 @@ final class AppSwitcherTestHarness {
                                                     backing: .buffered, defer: false)
         settings = AppSwitcherFeatureFactory.buildSettings(defaults: defaults.buildUserDefaults())
         feature = AppSwitcherFeatureFactory.buildFeature(
-            settings: settings, workspace: workspace, screen: screen, panel: panel, previewPanel: previewPanel, environment: [:]
+            settings: settings, workspace: workspace, screen: screen, panel: panel, previewPanel: previewPanel,
+            getCommandCharacter: keyboardLayout.getCommandCharacter, environment: [:]
         )
 
         feature.start()
@@ -46,10 +47,18 @@ final class AppSwitcherTestHarness {
         #expect(sendKeyDown(keyCode, modifiers: modifiers), "Shortcut \(keyCode) was not handled", sourceLocation: sourceLocation)
     }
 
+    /// Three presses macOS repeats while the key is held, which the switcher must swallow.
+    func holdKey(_ keyCode: Int64, modifiers: CGEventFlags = .maskCommand, sourceLocation: SourceLocation = #_sourceLocation) {
+        for _ in 0..<3 {
+            #expect(sendKeyDown(keyCode, modifiers: modifiers, isRepeat: true), "Repeat of \(keyCode) was passed on", sourceLocation: sourceLocation)
+        }
+    }
+
     /// Whether the switcher swallowed the press; false passes it on to the focused app.
-    func sendKeyDown(_ keyCode: Int64, modifiers: CGEventFlags) -> Bool {
+    func sendKeyDown(_ keyCode: Int64, modifiers: CGEventFlags, isRepeat: Bool = false) -> Bool {
         let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(keyCode), keyDown: true)!
         event.flags = modifiers
+        event.setIntegerValueField(.keyboardEventAutorepeat, value: isRepeat ? 1 : 0)
 
         return feature.handle(type: .keyDown, event: event)
     }
