@@ -3,7 +3,8 @@
 Choose the Mac's default audio input from the **Microphone** selector in the menu
 bar tile or Settings > Microphone. The selector lists all available macOS audio
 inputs, including built-in microphones, USB microphones, Bluetooth headsets and
-iPhone Continuity Camera microphones. The current input appears by name.
+iPhone Continuity Camera microphones. Devices macOS never uses as the default input,
+such as some virtual ones, are left out. The current input appears by name.
 
 ## Selection and restoration
 
@@ -16,7 +17,8 @@ Selecting a microphone makes it the Mac's default input. The controls show
 **Switching microphone…** until macOS confirms the change. During that time,
 selection and restoration are disabled. If macOS confirms another input instead,
 the request ends with an error and preserves that input. If the requested device
-disconnects, the request also ends with an error.
+disconnects, the request also ends with an error. An error is shown until the default
+input changes.
 
 Choose **Restore previous microphone** to turn off the app's selection. Disabling
 the feature or quitting also restores the input that was selected before the app
@@ -59,7 +61,8 @@ the supported devices, full requirements and connection troubleshooting.
 external default changes, disconnect and reconnect, restoration across device ID
 changes, failed changes, and disabling or quitting during pending changes.
 The CoreAudio adapter tests run against a fake `AudioHardware` and do not change the
-Mac's input.
+Mac's input. `SystemObjectListenerTests` checks on the real CoreAudio that a stopped
+listener is removed, using a property each process sets only for itself.
 
 For a hardware check, connect at least two microphones and select each from the
 tile and settings. Confirm the same default in System Settings > Sound > Input.

@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import IOKit.ps
 import IOKit.pwr_mgt
 import os
@@ -49,6 +49,17 @@ final class SystemPowerManagement: PowerManagement {
     func terminateLidClosedSleepWatchdog(_ watchdog: Process) {
         watchdog.terminate()
         Logger.keepAwake.notice("Lid-closed sleep watchdog terminated: pid \(watchdog.processIdentifier, privacy: .public)")
+    }
+
+    @MainActor func terminateLidClosedSleepWatchdog(launchedBy processIdentifier: pid_t) async {
+        let status = await runProcess(buildLidClosedSleepWatchdogTermination(watching: processIdentifier))
+        Logger.keepAwake.notice("Lid-closed sleep watchdog of process \(processIdentifier, privacy: .public) \(status == 0 ? "terminated" : "no longer running", privacy: .public)")
+    }
+
+    func isOtherInstance(_ processIdentifier: pid_t) -> Bool {
+        if processIdentifier == ProcessInfo.processInfo.processIdentifier { return false }
+        guard let app = NSRunningApplication(processIdentifier: processIdentifier) else { return false }
+        return app.bundleIdentifier == Bundle.main.bundleIdentifier
     }
 
     /// Reads AppleClamshellCausesSleep, macOS's own rule. It is false while an external display keeps the Mac in closed-display mode on AC power or another process holds clamshell sleep off; the placeholder display WindowServer brings online when no real display is left does not count.

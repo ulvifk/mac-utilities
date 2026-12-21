@@ -5,7 +5,7 @@ import CoreAudio
 final class SystemAudioInput: AudioInput {
     private let hardware: AudioHardware
 
-    private var listener: AudioObjectPropertyListenerBlock?
+    private var isListening = false
     private var onChange: (() -> Void)?
     private var inputChange: (deviceUID: String, continuation: CheckedContinuation<OSStatus, Never>)?
 
@@ -17,7 +17,7 @@ final class SystemAudioInput: AudioInput {
         stopObserving()
     }
 
-    /// The live devices with input streams, whatever their transport.
+    /// The live devices with input streams that can be the default input, whatever their transport.
     func getInputDevices() -> [AudioInputDevice] {
         return hardware.getDeviceIDs().compactMap { getInputDevice($0) }
     }
@@ -58,22 +58,19 @@ final class SystemAudioInput: AudioInput {
     }
 
     private func startListening() {
-        if listener != nil { return }
+        if isListening { return }
 
-        let listener: AudioObjectPropertyListenerBlock = { [weak self] count, addresses in
-            let properties = UnsafeBufferPointer(start: addresses, count: Int(count))
-            let didChangeDefaultInput = properties.contains { $0.mSelector == kAudioHardwarePropertyDefaultInputDevice }
-            self?.inputChanged(didChangeDefaultInput: didChangeDefaultInput)
+        isListening = true
+        hardware.startListening { [weak self] changedProperties in
+            self?.inputChanged(didChangeDefaultInput: changedProperties.contains(kAudioHardwarePropertyDefaultInputDevice))
         }
-        self.listener = listener
-        hardware.addListener(listener)
     }
 
     private func stopListening() {
-        guard let listener else { return }
+        if !isListening { return }
 
-        hardware.removeListener(listener)
-        self.listener = nil
+        isListening = false
+        hardware.stopListening()
     }
 
     private func inputChanged(didChangeDefaultInput: Bool) {
@@ -103,6 +100,7 @@ final class SystemAudioInput: AudioInput {
 
     private func getInputDevice(_ id: AudioDeviceID) -> AudioInputDevice? {
         if !hardware.hasInputStreams(id) { return nil }
+        if !hardware.canBeDefaultInput(id) { return nil }
         if !hardware.isAlive(id) { return nil }
 
         guard let uid = hardware.getUID(id) else { return nil }

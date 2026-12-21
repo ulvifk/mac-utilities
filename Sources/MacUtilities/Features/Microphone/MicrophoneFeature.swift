@@ -159,10 +159,15 @@ final class MicrophoneFeature: Feature, ObservableObject {
         refresh()
     }
 
-    /// A selection that no longer holds while no change of ours runs was replaced by the system or another app.
+    /// Publishes the current inputs.
+    ///
+    /// - An error is about the input it was reported with, so it goes once another input is the default.
+    /// - A selection that no longer holds while no change of ours runs was replaced by the system or another app.
     private func refresh() {
+        let previousDefaultInputUID = defaultInput?.uid
         inputDevices = audioInput.getInputDevices()
         defaultInputDeviceID = audioInput.getDefaultInputDeviceID()
+        if defaultInput?.uid != previousDefaultInputUID { errorMessage = nil }
 
         guard let session else { return }
         if defaultInput?.uid == session.selectedInputUID { return }
@@ -170,6 +175,5 @@ final class MicrophoneFeature: Feature, ObservableObject {
             Logger.microphone.notice("Input changed by the system: \(self.defaultInput?.name ?? "none", privacy: .public); the picked input is no longer the default")
         }
         self.session = nil
-        errorMessage = nil
     }
 }
