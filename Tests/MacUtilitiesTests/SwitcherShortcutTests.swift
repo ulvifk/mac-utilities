@@ -32,11 +32,32 @@ struct SwitcherShortcutTests {
         Press(name: "tab", keyCode: tabKeyCode, flags: [], expected: nil),
         Press(name: "shift-q", keyCode: qKeyCode, flags: .maskShift, expected: nil),
         Press(name: "option-tab", keyCode: tabKeyCode, flags: .maskAlternate, expected: nil),
+        Press(name: "cmd-a", keyCode: aKeyCode, flags: .maskCommand, expected: nil),
         Press(name: "cmd-space", keyCode: 49, flags: .maskCommand, expected: nil),
+    ]
+
+    /// The key codes are named by the US layout: AZERTY types a with its Q and z with its W, and has q and w at A and Z.
+    static let azertyPresses = [
+        Press(name: "cmd-q", keyCode: aKeyCode, flags: .maskCommand, expected: .quit),
+        Press(name: "cmd-shift-q", keyCode: aKeyCode, flags: [.maskCommand, .maskShift], expected: .batchQuit),
+        Press(name: "cmd-a", keyCode: qKeyCode, flags: .maskCommand, expected: nil),
+        Press(name: "cmd-w", keyCode: 6, flags: .maskCommand, expected: .toggleWhitelisted),
+        Press(name: "cmd-z", keyCode: wKeyCode, flags: .maskCommand, expected: nil),
+        Press(name: "cmd-tab", keyCode: tabKeyCode, flags: .maskCommand, expected: .switchApps(backward: false)),
+        Press(name: "cmd-grave", keyCode: graveKeyCode, flags: .maskCommand, expected: .switchWindows(backward: false)),
     ]
 
     @Test(arguments: presses)
     func decodesPress(_ press: Press) {
-        #expect(getSwitcherShortcut(keyCode: press.keyCode, flags: press.flags) == press.expected)
+        #expect(getShortcut(press, layout: .us) == press.expected)
+    }
+
+    @Test(arguments: azertyPresses)
+    func decodesPressOnAzerty(_ press: Press) {
+        #expect(getShortcut(press, layout: .azerty) == press.expected)
+    }
+
+    private func getShortcut(_ press: Press, layout: SwitcherFakeKeyboardLayout) -> SwitcherShortcut? {
+        return getSwitcherShortcut(keyCode: press.keyCode, flags: press.flags, getCommandCharacter: layout.getCommandCharacter)
     }
 }

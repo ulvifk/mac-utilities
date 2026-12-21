@@ -91,7 +91,7 @@ struct AppSwitcherSettingsView: View {
             }
             .pickerStyle(.segmented)
             LabeledContent(batchQuitStore.quitsUnlistedApps ? "Apps to keep" : "Apps to quit") {
-                AppListPicker(store: batchQuitStore, apps: runningApps.apps.filter(isBatchQuittable))
+                AppListPicker(store: batchQuitStore, apps: runningApps.apps.filter { isQuittable(bundleIdentifier: $0.bundleIdentifier!) })
             }
             LabeledContent("Quit them now") {
                 Button(batchQuitStore.quitsUnlistedApps ? "Quit Unlisted Apps" : "Quit Listed Apps") { runBatchQuit(batchQuitStore) }

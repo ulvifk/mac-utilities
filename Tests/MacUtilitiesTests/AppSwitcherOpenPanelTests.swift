@@ -9,6 +9,14 @@ struct AppSwitcherOpenPanelTests {
     /// The panel width whose rows hold three app cells.
     static let threeAppCellWidth = 2 * horizontalPadding + 3 * iconCellMetrics.cellSize.width + 2 * itemSpacing
 
+    nonisolated static let appShortcutKeys: [(keyCode: Int64, modifiers: CGEventFlags)] = [
+        (wKeyCode, .maskCommand),
+        (fKeyCode, .maskCommand),
+        (hKeyCode, .maskCommand),
+        (qKeyCode, .maskCommand),
+        (qKeyCode, [.maskCommand, .maskShift]),
+    ]
+
     // MARK: apps quitting
 
     @Test
@@ -158,6 +166,65 @@ struct AppSwitcherOpenPanelTests {
         await harness.finish()
     }
 
+    /// Each app quits before the next repeat arrives, moving the selection to its neighbour.
+    @Test
+    func heldQuitQuitsOneApp() async throws {
+        let harness = await openAppSwitcher(itemCount: 5)
+
+        harness.press(qKeyCode)
+        try harness.workspace.notifyAppTerminated(1)
+        harness.holdKey(qKeyCode)
+        #expect(harness.workspace.quitBundleIdentifiers == ["test.app.1"], "Held Cmd+Q quit another app")
+
+        harness.press(qKeyCode)
+        #expect(harness.workspace.quitBundleIdentifiers == ["test.app.1", "test.app.2"], "A second Cmd+Q did not quit the next app")
+        await harness.finish()
+    }
+
+    @Test(arguments: appShortcutKeys)
+    func heldAppShortcutActsOnce(keyCode: Int64, modifiers: CGEventFlags) async {
+        let harness = await openAppSwitcher()
+
+        harness.press(keyCode, modifiers: modifiers)
+        await letMainQueueRun()
+        harness.holdKey(keyCode, modifiers: modifiers)
+        await letMainQueueRun()
+
+        #expect(harness.log.feedback.count == 1, "Held shortcut acted \(harness.log.feedback.count) times")
+        await harness.finish()
+    }
+
+    /// Selected is test.app.1.
+    @Test
+    func quitIsIgnoredOnFinder() async {
+        let harness = AppSwitcherTestHarness()
+        harness.workspace.runningApps[1].bundleIdentifier = "com.apple.finder"
+        harness.press(tabKeyCode)
+        await letMainQueueRun()
+
+        harness.press(qKeyCode)
+        await letMainQueueRun()
+
+        #expect(harness.workspace.quitBundleIdentifiers.isEmpty, "Cmd+Q quit Finder")
+        #expect(harness.log.feedback.isEmpty, "Cmd+Q on Finder showed feedback")
+        #expect(harness.panel.isVisible, "Cmd+Q on Finder closed the switcher")
+        await harness.finish()
+    }
+
+    @Test
+    func lettersGoByTheKeyboardLayout() async {
+        let harness = AppSwitcherTestHarness(keyboardLayout: .azerty)
+        harness.press(tabKeyCode)
+        await letMainQueueRun()
+
+        harness.press(qKeyCode)
+        #expect(harness.workspace.quitBundleIdentifiers.isEmpty, "Cmd+A on AZERTY quit the selected app")
+
+        harness.press(aKeyCode)
+        #expect(harness.workspace.quitBundleIdentifiers == ["test.app.1"], "Cmd+Q on AZERTY did not quit the selected app")
+        await harness.finish()
+    }
+
     @Test
     func appShortcutsDoNothingWhileListingWindows() async {
         let harness = AppSwitcherTestHarness()
@@ -207,6 +274,16 @@ struct AppSwitcherOpenPanelTests {
         #expect(harness.log.updatedStates.map { $0.list.selectedIndex } == [2, 1, 0, 4, 1, 3, 4, 3], "Wrong selection steps")
         harness.releaseCommand()
         harness.expectActivation(listingWindows: false, selection: 3)
+        await harness.finish()
+    }
+
+    @Test(arguments: [(tabKeyCode, [2, 3, 4]), (rightArrowKeyCode, [2, 3, 4]), (leftArrowKeyCode, [0, 4, 3])])
+    func heldKeyKeepsMovingTheSelection(keyCode: Int64, expectedSelections: [Int]) async {
+        let harness = await openAppSwitcher(itemCount: 5)
+
+        harness.holdKey(keyCode)
+
+        #expect(harness.log.updatedStates.map { $0.list.selectedIndex } == expectedSelections, "Wrong selection steps")
         await harness.finish()
     }
 

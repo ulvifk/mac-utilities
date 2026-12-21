@@ -31,6 +31,16 @@ struct AppSwitcherFeatureTests {
         OpeningScenario(name: "empty-backward", itemCount: 0, backwardPresses: [true], expectedSelection: nil),
     ]
 
+    /// Listed are the other three.
+    nonisolated static let unlistedFrontmostScenarios = [
+        OpeningScenario(name: "forward", itemCount: 3, backwardPresses: [false], expectedSelection: 0),
+        OpeningScenario(name: "pending-forward", itemCount: 3, backwardPresses: [false, false], expectedSelection: 1),
+        OpeningScenario(name: "forward-wrap", itemCount: 3, backwardPresses: [false, false, false, false], expectedSelection: 0),
+        OpeningScenario(name: "opposite-cancel", itemCount: 3, backwardPresses: [false, true], expectedSelection: 0),
+        OpeningScenario(name: "backward", itemCount: 3, backwardPresses: [true], expectedSelection: 2),
+        OpeningScenario(name: "pending-backward", itemCount: 3, backwardPresses: [true, true], expectedSelection: 1),
+    ]
+
     static func getSwitchingKeyCode(listingWindows: Bool) -> Int64 {
         return listingWindows ? graveKeyCode : tabKeyCode
     }
@@ -161,7 +171,73 @@ struct AppSwitcherFeatureTests {
         await harness.finish()
     }
 
+    // MARK: openings with the frontmost app not listed
+
+    /// The first listed app is the one used before, so a quick Cmd+Tab goes there, whatever keeps the frontmost app #0 or #99 off the list.
+    @Test(arguments: UnlistedFrontmostApp.allCases)
+    func quickSwitchFromUnlistedAppGoesToThePreviousApp(_ unlistedApp: UnlistedFrontmostApp) async {
+        let harness = buildHarness(frontmost: unlistedApp)
+
+        harness.press(tabKeyCode)
+        harness.releaseCommand()
+        await letMainQueueRun()
+
+        #expect(harness.workspace.activatedBundleIdentifiers == ["test.app.1"], "Quick switch skipped the previous app")
+        await harness.finish()
+    }
+
+    /// Forward starts at the first app, backward at the last one as from a listed app.
+    @Test(arguments: UnlistedFrontmostApp.allCases, unlistedFrontmostScenarios)
+    func openingFromUnlistedApp(_ unlistedApp: UnlistedFrontmostApp, scenario: OpeningScenario) async throws {
+        let harness = buildHarness(frontmost: unlistedApp)
+
+        for backward in scenario.backwardPresses {
+            harness.press(tabKeyCode, modifiers: backward ? [.maskCommand, .maskShift] : .maskCommand)
+        }
+        await letMainQueueRun()
+
+        let state = try #require(harness.log.shownStates.last)
+        #expect(state.bundleIdentifiers == ["test.app.1", "test.app.2", "test.app.3"], "Wrong apps listed")
+        #expect(state.list.selectedIndex == scenario.expectedSelection)
+        await harness.finish()
+    }
+
+    /// Its windows are listed whether or not it is itself.
+    @Test(arguments: UnlistedFrontmostApp.allCases)
+    func quickWindowSwitchFromUnlistedAppGoesToTheWindowBehind(_ unlistedApp: UnlistedFrontmostApp) async {
+        let harness = buildHarness(frontmost: unlistedApp)
+
+        harness.press(graveKeyCode)
+        harness.releaseCommand()
+        await letMainQueueRun()
+
+        harness.expectActivation(listingWindows: true, selection: 1)
+        await harness.finish()
+    }
+
     // MARK: app shortcuts
+
+    /// Between the switching shortcut and the panel, when no app is seen to be selected yet.
+    @Test
+    func appShortcutsDoNothingWhileOpening() async throws {
+        let harness = AppSwitcherTestHarness()
+
+        harness.press(tabKeyCode)
+        harness.press(wKeyCode)
+        harness.press(fKeyCode)
+        harness.press(hKeyCode)
+        harness.press(qKeyCode)
+        harness.press(qKeyCode, modifiers: [.maskCommand, .maskShift])
+        await letMainQueueRun()
+
+        #expect(harness.settings.whitelistStore.getWhitelist().isEmpty, "Cmd+W changed the whitelist")
+        #expect(!harness.settings.whitelistStore.isFilterEnabled, "Cmd+F changed the filter")
+        #expect(harness.workspace.hiddenBundleIdentifiers.isEmpty, "Cmd+H hid an app")
+        #expect(harness.workspace.quitBundleIdentifiers.isEmpty, "Cmd+Q quit an app")
+        #expect(harness.workspace.batchQuitCount == 0, "Cmd+Shift+Q ran Batch Quit")
+        #expect(try #require(harness.log.shownStates.last).list.selectedIndex == 1, "An app shortcut moved the selection")
+        await harness.finish()
+    }
 
     @Test
     func canceledFilter() async {
@@ -412,4 +488,34 @@ struct AppSwitcherFeatureTests {
         #expect(harness.log.updatedStates.isEmpty, "Stopped capture redrew a restarted panel")
         await harness.finish()
     }
+
+    // MARK: helpers
+
+    /// Lists test.app.1 to test.app.3, last used in that order before the frontmost app.
+    private func buildHarness(frontmost unlistedApp: UnlistedFrontmostApp) -> AppSwitcherTestHarness {
+        let harness = AppSwitcherTestHarness(itemCount: 4)
+
+        switch unlistedApp {
+        case .withoutWindows:
+            harness.workspace.windowlessProcessIdentifiers = [0]
+        case .hiddenByTheFilter:
+            for index in 1...3 {
+                harness.settings.whitelistStore.setListed("test.app.\(index)", true)
+            }
+            harness.settings.whitelistStore.setFilterEnabled(true)
+        case .accessory:
+            harness.workspace.runningApps.removeFirst()
+            harness.workspace.recentProcessIdentifiers = [99, 1, 2, 3]
+        }
+
+        return harness
+    }
+}
+
+/// Why the app in front is not among the listed ones.
+enum UnlistedFrontmostApp: CaseIterable, Sendable {
+    case withoutWindows
+    case hiddenByTheFilter
+    /// Such as a menu bar app with a window; the workspace does not list it at all.
+    case accessory
 }

@@ -173,8 +173,9 @@ Sources/MacUtilities/
   Core/               the host: the Feature protocol, AppController (feature lifecycle,
                       pause, event dispatch, the first launch's login item), the
                       EventTap, AppInterface and LoginItem boundaries, the CoreGraphics
-                      tap, key matching, Preferences, Accessibility trust, window
-                      capture for the smoke tests
+                      tap, key matching and what a key types on the current layout,
+                      Preferences, Accessibility trust, window capture for the smoke
+                      tests
   MenuBar/            the menu bar item and glyph, its popover, the tile and round
                       button row its tiles are built from, and the menu bar smoke test
   Settings/           the settings window: its sidebar, the pane selection that tells
@@ -200,7 +201,9 @@ and `buildPopoverTile() -> AnyView?`, its tile in the menu bar popover while it 
 enabled; a tile observes its feature or the stores it shows and keeps itself current.
 The popover lists the tiles in the features' order. The core tap hands every key press
 and modifier change to the enabled features in order; the first one returning `true`
-swallows the event. Enabled features are stopped when the app quits.
+swallows the event. macOS disables a tap that answers too slowly; the core re-enables it
+at once and hands the features the modifiers held by then, since a release in between
+went unheard. Enabled features are stopped when the app quits.
 Switched-off features are stored in UserDefaults under `disabledFeatures`, so a
 feature runs until it is switched off, new ones included. New features are
 registered in `main.swift`.

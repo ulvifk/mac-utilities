@@ -37,8 +37,4 @@ final class HotkeysFeature: Feature {
     private func isRecordingShortcut() -> Bool {
         return NSApp.keyWindow?.firstResponder is KeyRecorderButton
     }
-
-    private func isAutorepeat(_ event: CGEvent) -> Bool {
-        return event.getIntegerValueField(.keyboardEventAutorepeat) != 0
-    }
 }

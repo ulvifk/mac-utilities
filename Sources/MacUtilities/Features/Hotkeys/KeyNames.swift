@@ -1,5 +1,3 @@
-import Carbon.HIToolbox
-
 /// [key code] -> what the recorder shows for keys that print nothing.
 private let specialKeyNames: [Int64: String] = [
     36: "↩", 48: "⇥", 49: "Space", 51: "⌫", 53: "⎋", 76: "⌤", 117: "⌦",
@@ -14,19 +12,4 @@ func getKeyName(keyCode: Int64) -> String {
     if let name = specialKeyNames[keyCode] { return name }
 
     return translateKey(keyCode).uppercased()
-}
-
-private func translateKey(_ keyCode: Int64) -> String {
-    let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource().takeRetainedValue()
-    let layoutData = Unmanaged<CFData>.fromOpaque(TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)).takeUnretainedValue() as Data
-
-    return layoutData.withUnsafeBytes { bytes in
-        let layout = bytes.bindMemory(to: UCKeyboardLayout.self).baseAddress!
-        var deadKeyState: UInt32 = 0
-        var length = 0
-        var characters = [UniChar](repeating: 0, count: 4)
-
-        UCKeyTranslate(layout, UInt16(keyCode), UInt16(kUCKeyActionDisplay), 0, UInt32(LMGetKbdType()), UInt32(kUCKeyTranslateNoDeadKeysMask), &deadKeyState, characters.count, &length, &characters)
-        return String(utf16CodeUnits: characters, count: length)
-    }
 }

@@ -10,18 +10,20 @@ struct AppSwitcherKeyRoutingTests {
         SwitcherTestKeyPress(name: "⇧⌘⇥", keyCode: tabKeyCode, modifiers: [.maskCommand, .maskShift], swallowedIn: SwitcherTestPhase.allPhases),
         SwitcherTestKeyPress(name: "⌘`", keyCode: graveKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.allPhases),
         SwitcherTestKeyPress(name: "⇧⌘`", keyCode: graveKeyCode, modifiers: [.maskCommand, .maskShift], swallowedIn: SwitcherTestPhase.allPhases),
-        SwitcherTestKeyPress(name: "esc", keyCode: escapeKeyCode, modifiers: [], swallowedIn: [.opening, .listingApps, .listingWindows]),
-        SwitcherTestKeyPress(name: "⌘→", keyCode: rightArrowKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.openPhases),
-        SwitcherTestKeyPress(name: "⌘←", keyCode: leftArrowKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.openPhases),
-        SwitcherTestKeyPress(name: "⌘↑", keyCode: upArrowKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.openPhases),
-        SwitcherTestKeyPress(name: "⌘↓", keyCode: downArrowKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.openPhases),
-        SwitcherTestKeyPress(name: "⌘W", keyCode: wKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.openPhases),
-        SwitcherTestKeyPress(name: "⌘F", keyCode: fKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.openPhases),
-        SwitcherTestKeyPress(name: "⌘H", keyCode: hKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.openPhases),
-        SwitcherTestKeyPress(name: "⌘Q", keyCode: qKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.openPhases),
-        SwitcherTestKeyPress(name: "⇧⌘Q", keyCode: qKeyCode, modifiers: [.maskCommand, .maskShift], swallowedIn: SwitcherTestPhase.openPhases),
-        SwitcherTestKeyPress(name: "⌘A, no switcher shortcut", keyCode: 0, modifiers: .maskCommand, swallowedIn: []),
-        SwitcherTestKeyPress(name: "⇥ without ⌘", keyCode: tabKeyCode, modifiers: [], swallowedIn: []),
+        SwitcherTestKeyPress(name: "esc", keyCode: escapeKeyCode, modifiers: [], swallowedIn: SwitcherTestPhase.activePhases),
+        SwitcherTestKeyPress(name: "⌘→", keyCode: rightArrowKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.activePhases),
+        SwitcherTestKeyPress(name: "⌘←", keyCode: leftArrowKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.activePhases),
+        SwitcherTestKeyPress(name: "⌘↑", keyCode: upArrowKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.activePhases),
+        SwitcherTestKeyPress(name: "⌘↓", keyCode: downArrowKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.activePhases),
+        SwitcherTestKeyPress(name: "⌘W", keyCode: wKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.activePhases),
+        SwitcherTestKeyPress(name: "⌘F", keyCode: fKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.activePhases),
+        SwitcherTestKeyPress(name: "⌘H", keyCode: hKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.activePhases),
+        SwitcherTestKeyPress(name: "⌘Q", keyCode: qKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.activePhases),
+        SwitcherTestKeyPress(name: "⇧⌘Q", keyCode: qKeyCode, modifiers: [.maskCommand, .maskShift], swallowedIn: SwitcherTestPhase.activePhases),
+        SwitcherTestKeyPress(name: "⌘A, no switcher shortcut", keyCode: aKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.activePhases),
+        SwitcherTestKeyPress(name: "⌘⌫, no switcher shortcut", keyCode: deleteKeyCode, modifiers: .maskCommand, swallowedIn: SwitcherTestPhase.activePhases),
+        SwitcherTestKeyPress(name: "⇥ without ⌘", keyCode: tabKeyCode, modifiers: [], swallowedIn: SwitcherTestPhase.activePhases),
+        SwitcherTestKeyPress(name: "S without ⌘", keyCode: sKeyCode, modifiers: [], swallowedIn: SwitcherTestPhase.activePhases),
     ]
 
     @Test(arguments: SwitcherTestPhase.allCases, keyPresses)
@@ -32,6 +34,36 @@ struct AppSwitcherKeyRoutingTests {
         let swallowed = harness.sendKeyDown(keyPress.keyCode, modifiers: keyPress.modifiers)
 
         #expect(swallowed == keyPress.swallowedIn.contains(phase), "\(keyPress.name) was \(swallowed ? "swallowed" : "passed on") while \(phase)")
+        await harness.finish()
+    }
+
+    /// The switcher closes with its last app while Cmd+Q is still held; a new press is the app's then in front.
+    @Test
+    func repeatsOfAQuitThatClosedTheSwitcherAreSwallowed() async throws {
+        let harness = AppSwitcherTestHarness(itemCount: 1)
+        await enter(.listingApps, harness: harness)
+        harness.press(qKeyCode)
+        try harness.workspace.notifyAppTerminated(0)
+        #expect(!harness.panel.isVisible, "Switcher stayed open without apps")
+
+        harness.holdKey(qKeyCode)
+
+        #expect(!harness.sendKeyDown(qKeyCode, modifiers: .maskCommand), "A new Cmd+Q was swallowed")
+        #expect(!harness.sendKeyDown(qKeyCode, modifiers: .maskCommand, isRepeat: true), "The new Cmd+Q's repeat was swallowed")
+        #expect(harness.workspace.quitBundleIdentifiers == ["test.app.0"], "Held Cmd+Q quit more than once")
+        await harness.finish()
+    }
+
+    /// Tab let go of after Cmd types nothing into the app switched to.
+    @Test
+    func repeatsOfAQuickSwitchAreSwallowed() async {
+        let harness = AppSwitcherTestHarness()
+        harness.press(tabKeyCode)
+        harness.releaseCommand()
+        await letMainQueueRun()
+
+        harness.holdKey(tabKeyCode, modifiers: [])
+
         await harness.finish()
     }
 
@@ -68,7 +100,8 @@ enum SwitcherTestPhase: CaseIterable, Sendable {
     case listingWindows
 
     static let allPhases = Set(allCases)
-    static let openPhases: Set<SwitcherTestPhase> = [.listingApps, .listingWindows]
+    /// From the switching shortcut until the switcher closes.
+    static let activePhases: Set<SwitcherTestPhase> = [.opening, .listingApps, .listingWindows]
 }
 
 struct SwitcherTestKeyPress: CustomTestStringConvertible, Sendable {

@@ -2,7 +2,7 @@ import CoreGraphics
 import os
 
 /// The session-wide CoreGraphics tap. Starting it first asks for Accessibility, which the tap needs. macOS disables a tap whose callback is
-/// slow; this one re-enables itself when that happens.
+/// slow; this one re-enables itself when that happens and hands on the modifiers held by then, since their changes meanwhile went unheard.
 final class SystemEventTap: EventTap {
     private var handle: ((CGEventType, CGEvent) -> Bool)!
     private var tap: CFMachPort?
@@ -41,6 +41,7 @@ final class SystemEventTap: EventTap {
         if isTapDisabled(type) {
             CGEvent.tapEnable(tap: tap!, enable: true)
             Logger.core.notice("Event tap disabled by the system (\(String(describing: type), privacy: .public)), re-enabled")
+            _ = handle(.flagsChanged, buildCurrentModifiersEvent())
             return Unmanaged.passUnretained(event)
         }
 
@@ -49,6 +50,16 @@ final class SystemEventTap: EventTap {
         }
 
         return Unmanaged.passUnretained(event)
+    }
+
+    /// Read once the tap is back, so a change after the read reaches the tap itself.
+    private func buildCurrentModifiersEvent() -> CGEvent {
+        let event = CGEvent(source: nil)!
+
+        event.type = .flagsChanged
+        event.flags = CGEventSource.flagsState(.combinedSessionState)
+
+        return event
     }
 
     private func isTapDisabled(_ type: CGEventType) -> Bool {

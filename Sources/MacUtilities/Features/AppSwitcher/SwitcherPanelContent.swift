@@ -279,7 +279,8 @@ final class SwitcherPanelContent {
         return buildAppShortcutHints()
     }
 
-    /// The band drops them from the end as the panel narrows. Hide is left out for a hidden app, where it does nothing.
+    /// The band drops them from the end as the panel narrows. Hide is left out for a hidden app and Quit for Finder, where they do
+    /// nothing.
     private func buildAppShortcutHints() -> [ShortcutHint] {
         let app = state.list.selectedApp
         var hints = [
@@ -290,7 +291,9 @@ final class SwitcherPanelContent {
         if !app.isHidden {
             hints.append(ShortcutHint(keys: "⌘H", action: "Hide"))
         }
-        hints.append(ShortcutHint(keys: "⌘Q", action: "Quit"))
+        if isQuittable(bundleIdentifier: app.bundleIdentifier) {
+            hints.append(ShortcutHint(keys: "⌘Q", action: "Quit"))
+        }
         hints.append(ShortcutHint(keys: "⇧⌘Q", action: "Batch Quit"))
         hints.append(ShortcutHint(keys: "esc", action: "Cancel"))
 

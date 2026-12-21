@@ -4,7 +4,7 @@ import AppKit
 enum AppSwitcherFeatureFactory {
     /// With APP_SWITCHER_SMOKE_TEST in the environment the feature runs the smoke test when it starts.
     static func buildFeature(settings: SwitcherSettings, workspace: SwitcherWorkspace, screen: SwitcherScreen, panel: SwitcherPanel, previewPanel: SwitcherPanel,
-                      environment: [String: String]) -> AppSwitcherFeature {
+                      getCommandCharacter: @escaping (Int64) -> String, environment: [String: String]) -> AppSwitcherFeature {
         let listLoader = SwitcherListLoader(
             workspace: workspace, screen: screen, whitelistStore: settings.whitelistStore, panelWidthStore: settings.panelWidthStore,
             dockBadgeStore: settings.dockBadgeStore
@@ -22,6 +22,7 @@ enum AppSwitcherFeatureFactory {
             thumbnailCache: thumbnailCache,
             panel: panel,
             preview: SwitcherPreview(panel: previewPanel, settings: settings, listLoader: listLoader, thumbnailCache: thumbnailCache),
+            getCommandCharacter: getCommandCharacter,
             smokeTest: smokeTest
         )
     }
@@ -38,6 +39,7 @@ enum AppSwitcherFeatureFactory {
             screen: SystemSwitcherScreen(),
             panel: GlassSwitcherPanel(),
             previewPanel: previewPanel,
+            getCommandCharacter: getCommandCharacter,
             environment: ProcessInfo.processInfo.environment
         )
     }
