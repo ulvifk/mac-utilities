@@ -32,13 +32,7 @@ final class SystemSwitcherWorkspace: SwitcherWorkspace {
     }
 
     func getRunningApps() -> [SwitcherApp] {
-        var apps: [SwitcherApp] = []
-        for app in getRegularRunningApps() {
-            if app.bundleIdentifier == nil { continue }
-            apps.append(RunningApp(runningApplication: app))
-        }
-
-        return apps
+        return getRegularRunningApps().map { RunningApp(runningApplication: $0) }
     }
 
     func getRecentlyActiveProcessIdentifiers() -> [pid_t] {

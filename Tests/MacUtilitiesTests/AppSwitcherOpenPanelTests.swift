@@ -211,6 +211,28 @@ struct AppSwitcherOpenPanelTests {
         await harness.finish()
     }
 
+    /// Selected is an app started by swift run, say: hidden, quit and switched to like any other, but the whitelist cannot name it.
+    @Test
+    func appWithoutBundleIdentifierCannotBeWhitelisted() async {
+        let harness = AppSwitcherTestHarness()
+        harness.workspace.runningApps[1].bundleIdentifier = nil
+        harness.press(tabKeyCode)
+        await letMainQueueRun()
+
+        harness.press(wKeyCode)
+        await letMainQueueRun()
+        #expect(harness.settings.whitelistStore.getWhitelist().isEmpty, "Cmd+W whitelisted an app without a bundle identifier")
+        #expect(harness.log.feedback.isEmpty, "Cmd+W showed feedback without doing anything")
+
+        harness.press(hKeyCode)
+        harness.press(qKeyCode)
+        harness.releaseCommand()
+        #expect(harness.workspace.hiddenBundleIdentifiers == [nil], "Cmd+H did not hide the app")
+        #expect(harness.workspace.quitBundleIdentifiers == [nil], "Cmd+Q did not quit the app")
+        #expect(harness.workspace.activatedBundleIdentifiers == [nil], "Releasing Cmd did not switch to the app")
+        await harness.finish()
+    }
+
     @Test
     func lettersGoByTheKeyboardLayout() async {
         let harness = AppSwitcherTestHarness(keyboardLayout: .azerty)

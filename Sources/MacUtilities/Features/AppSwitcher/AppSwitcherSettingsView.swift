@@ -99,7 +99,7 @@ struct AppSwitcherSettingsView: View {
         } header: {
             Text("Batch Quit")
         } footer: {
-            Text("Finder is never quit, and an app with unsaved changes asks first.")
+            Text("Finder is never quit, nor is an app that cannot be listed because it has no bundle identifier. An app with unsaved changes asks first.")
         }
 
         Section {

@@ -1,7 +1,7 @@
 import AppKit
 import os
 
-/// A running app with a bundle identifier, as the workspace has it.
+/// A running app as the workspace has it.
 final class RunningApp: SwitcherApp {
     let runningApplication: NSRunningApplication
 
@@ -9,8 +9,8 @@ final class RunningApp: SwitcherApp {
         self.runningApplication = runningApplication
     }
 
-    var bundleIdentifier: String {
-        return runningApplication.bundleIdentifier!
+    var bundleIdentifier: String? {
+        return runningApplication.bundleIdentifier
     }
 
     var processIdentifier: pid_t {
@@ -35,16 +35,16 @@ final class RunningApp: SwitcherApp {
 
     func activate() {
         if runningApplication.activate(options: [.activateAllWindows]) { return }
-        Logger.appSwitcher.error("\(self.name, privacy: .public) (\(self.bundleIdentifier, privacy: .public)) refused to activate")
+        Logger.appSwitcher.error("\(self.name, privacy: .public) (pid \(self.processIdentifier, privacy: .public)) refused to activate")
     }
 
     func hide() {
         if runningApplication.hide() { return }
-        Logger.appSwitcher.error("\(self.name, privacy: .public) (\(self.bundleIdentifier, privacy: .public)) refused to hide")
+        Logger.appSwitcher.error("\(self.name, privacy: .public) (pid \(self.processIdentifier, privacy: .public)) refused to hide")
     }
 
     func terminate() {
         if runningApplication.terminate() { return }
-        Logger.appSwitcher.error("\(self.name, privacy: .public) (\(self.bundleIdentifier, privacy: .public)) refused to quit")
+        Logger.appSwitcher.error("\(self.name, privacy: .public) (pid \(self.processIdentifier, privacy: .public)) refused to quit")
     }
 }

@@ -215,7 +215,7 @@ final class SwitcherPanelContent {
     private func buildIconCell(app: SwitcherApp, badgeText: String?, index: Int) -> SwitcherCellView {
         let cell = IconCellView(app: app, badgeText: badgeText, cardGlass: state.cardGlass)
 
-        cell.showStatus(app: app, whitelisted: isWhitelisted(app), isFiltered: state.list.items.isWhitelistOnly, dimHiddenApps: state.dimHiddenApps)
+        cell.showStatus(app: app, whitelisted: app.isWhitelisted(in: state.whitelisted), isFiltered: state.list.items.isWhitelistOnly, dimHiddenApps: state.dimHiddenApps)
         cell.card.showSelected(index == state.list.selectedIndex)
 
         return cell
@@ -236,7 +236,7 @@ final class SwitcherPanelContent {
     private func showAppStatus(_ apps: [SwitcherApp], layout: SwitcherLayout) {
         for (index, app) in apps.enumerated() {
             let cell = cells[index] as! IconCellView
-            cell.showStatus(app: app, whitelisted: isWhitelisted(app), isFiltered: state.list.items.isWhitelistOnly, dimHiddenApps: state.dimHiddenApps)
+            cell.showStatus(app: app, whitelisted: app.isWhitelisted(in: state.whitelisted), isFiltered: state.list.items.isWhitelistOnly, dimHiddenApps: state.dimHiddenApps)
             cell.card.showSelected(index == state.list.selectedIndex)
         }
 
@@ -279,15 +279,16 @@ final class SwitcherPanelContent {
         return buildAppShortcutHints()
     }
 
-    /// The band drops them from the end as the panel narrows. Hide is left out for a hidden app and Quit for Finder, where they do
-    /// nothing.
+    /// The band drops them from the end as the panel narrows. Left out are the ones that do nothing: the whitelist for an app without a bundle
+    /// identifier, Hide for a hidden app and Quit for Finder.
     private func buildAppShortcutHints() -> [ShortcutHint] {
         let app = state.list.selectedApp
-        var hints = [
-            ShortcutHint(keys: "⌘W", action: isWhitelisted(app) ? "Remove from Whitelist" : "Add to Whitelist"),
-            ShortcutHint(keys: "⌘F", action: state.isFilterEnabled ? "Turn Filter Off" : "Turn Filter On"),
-        ]
+        var hints: [ShortcutHint] = []
 
+        if app.bundleIdentifier != nil {
+            hints.append(ShortcutHint(keys: "⌘W", action: app.isWhitelisted(in: state.whitelisted) ? "Remove from Whitelist" : "Add to Whitelist"))
+        }
+        hints.append(ShortcutHint(keys: "⌘F", action: state.isFilterEnabled ? "Turn Filter Off" : "Turn Filter On"))
         if !app.isHidden {
             hints.append(ShortcutHint(keys: "⌘H", action: "Hide"))
         }
@@ -308,10 +309,6 @@ final class SwitcherPanelContent {
             ShortcutHint(keys: arrowKeys, action: "Select"),
             ShortcutHint(keys: "esc", action: "Cancel"),
         ]
-    }
-
-    private func isWhitelisted(_ app: SwitcherApp) -> Bool {
-        return state.whitelisted.contains(app.bundleIdentifier)
     }
 
     /// Centered under the selected icon and no wider than twice the run to the nearer panel edge, so it truncates instead of crossing it.

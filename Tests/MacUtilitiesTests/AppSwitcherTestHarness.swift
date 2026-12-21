@@ -102,7 +102,7 @@ final class AppSwitcherTestHarness {
 }
 
 extension SwitcherState {
-    var bundleIdentifiers: [String] {
+    var bundleIdentifiers: [String?] {
         guard case .apps(let apps, _, _) = list.items else { return [] }
         return apps.map { $0.bundleIdentifier }
     }

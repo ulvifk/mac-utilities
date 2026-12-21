@@ -19,7 +19,7 @@ struct AppWindow: SwitcherWindow {
             Logger.appSwitcher.error("Window of \(runningApp.name, privacy: .public) not raised: unminimize \(unminimizeResult.rawValue, privacy: .public), make main \(makeMainResult.rawValue, privacy: .public), raise \(raiseResult.rawValue, privacy: .public)")
         }
         if !didActivate {
-            Logger.appSwitcher.error("\(runningApp.name, privacy: .public) (\(runningApp.bundleIdentifier, privacy: .public)) refused to activate for its window")
+            Logger.appSwitcher.error("\(runningApp.name, privacy: .public) (pid \(runningApp.processIdentifier, privacy: .public)) refused to activate for its window")
         }
     }
 }

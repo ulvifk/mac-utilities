@@ -39,8 +39,11 @@ final class BatchQuitStore: AppListStore {
         defaults.set(Array(batchQuitList), forKey: batchQuitListKey)
     }
 
-    /// Listed, or unlisted while the unlisted apps are the ones quit.
-    func isBatchQuitTarget(_ bundleIdentifier: String) -> Bool {
+    /// Listed, or unlisted while the unlisted apps are the ones quit. Never Finder, nor an app without a bundle identifier: the list cannot
+    /// name it, so it could not be kept either.
+    func isBatchQuitTarget(_ bundleIdentifier: String?) -> Bool {
+        guard let bundleIdentifier else { return false }
+        if !isQuittable(bundleIdentifier: bundleIdentifier) { return false }
         if quitsUnlistedApps { return !isListed(bundleIdentifier) }
         return isListed(bundleIdentifier)
     }

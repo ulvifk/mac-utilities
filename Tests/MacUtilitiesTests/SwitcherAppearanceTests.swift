@@ -191,7 +191,7 @@ final class SwitcherAppearanceTests {
         #expect(hiddenCell.icon.alphaValue == 0.4, "Hidden icon did not start dimmed")
 
         for dimHiddenApps in [false, true, false] {
-            let state = buildState(apps: apps, dimHiddenApps: dimHiddenApps, whitelisted: Set(apps.map { $0.bundleIdentifier }))
+            let state = buildState(apps: apps, dimHiddenApps: dimHiddenApps, whitelisted: Set(apps.compactMap { $0.bundleIdentifier }))
             content.updateGlass(state: state, glassStore: panelGlass)
 
             #expect(hiddenCell.icon.alphaValue == (dimHiddenApps ? 0.4 : 1), "Appearance change did not refresh hidden icon opacity")
@@ -203,9 +203,9 @@ final class SwitcherAppearanceTests {
 
     // MARK: shortcut hints
 
-    /// Finder is no app Cmd+Q quits.
-    @Test(arguments: [("test.app.0", true), ("com.apple.finder", false)])
-    func quitHintIsLeftOutForFinder(bundleIdentifier: String, expected: Bool) throws {
+    /// Cmd+Q does nothing on Finder, nor Cmd+W on an app without a bundle identifier.
+    @Test(arguments: [("test.app.0", ["Add to Whitelist", "Quit"]), ("com.apple.finder", ["Add to Whitelist"]), (nil, ["Quit"])] as [(String?, Set<String>)])
+    func hintsLeaveOutWhatDoesNothing(bundleIdentifier: String?, expected: Set<String>) throws {
         let apps = (0..<12).map { workspace.buildApp(index: $0) } // wide enough for every hint
         apps[0].bundleIdentifier = bundleIdentifier
         let content = SwitcherPanelContent()
@@ -215,7 +215,7 @@ final class SwitcherAppearanceTests {
         let hintBand = try #require(container.subviews.first { $0 is HintBandView }, "The content built no hint band")
         let texts = getTexts(in: hintBand)
 
-        #expect(texts.contains("Quit") == expected, "Wrong hints: \(texts)")
+        #expect(Set(texts).intersection(["Add to Whitelist", "Quit"]) == expected, "Wrong hints: \(texts)")
         #expect(texts.contains("Batch Quit") && texts.contains("Cancel"), "The other hints are missing: \(texts)")
     }
 
@@ -383,6 +383,57 @@ final class SwitcherAppearanceTests {
         }
     }
 
+    // MARK: panel frame during animations
+
+    /// An app quitting while the hint band grows, or the band growing while a quit app's cell goes: either way the panel ends up around the
+    /// remaining apps and the band, its top edge and its middle where they were.
+    @Test(arguments: [false, true])
+    func overlappingAnimationsEndAtTheFullFrame(growsFirst: Bool) async throws {
+        let apps = (0..<3).map { workspace.buildApp(index: $0) }
+        let panel = SwitcherTestGlassPanel()
+        panel.show(state: buildState(apps: apps, dimHiddenApps: true, whitelisted: []), glassStore: panelGlass)
+        let openingFrame = panel.frame
+        let remainingState = buildState(apps: Array(apps.dropLast()), dimHiddenApps: true, whitelisted: [])
+
+        if growsFirst {
+            panel.showFeedback(.hidden)
+            panel.removeApp(at: 2, state: remainingState)
+        } else {
+            panel.removeApp(at: 2, state: remainingState)
+            panel.showFeedback(.hidden)
+        }
+
+        let width = openingFrame.width - iconCellMetrics.cellSize.width - itemSpacing
+        let height = openingFrame.height + iconCellMetrics.hintBandHeight
+        let expectedFrame = NSRect(x: openingFrame.midX - width / 2, y: openingFrame.maxY - height, width: width, height: height)
+        try await waitForOutsideEvent { isFrame(panel.frame, near: expectedFrame) }
+        panel.hide()
+    }
+
+    /// Cmd+F or an edge drag while a quit app's cell goes: the panel takes its new frame at once, and the animation, which has ended once it takes
+    /// the cell away, does not move it on.
+    @Test(arguments: [false, true])
+    func newFrameEndsARunningAnimation(resizes: Bool) async throws {
+        let apps = (0..<3).map { workspace.buildApp(index: $0) }
+        let panel = SwitcherTestGlassPanel()
+        panel.show(state: buildState(apps: apps, dimHiddenApps: true, whitelisted: []), glassStore: panelGlass)
+        let container = try #require(getGlass(of: panel).contentView)
+        let leavingCell = try getElement(getCells(in: container), at: 2)
+        panel.removeApp(at: 2, state: buildState(apps: Array(apps.dropLast()), dimHiddenApps: true, whitelisted: []))
+
+        if resizes {
+            panel.resize(state: buildState(apps: Array(apps.dropLast()), dimHiddenApps: true, whitelisted: [], cellsPerRow: 1))
+        } else {
+            panel.show(state: buildState(apps: [apps[0]], dimHiddenApps: true, whitelisted: []), glassStore: panelGlass)
+        }
+        let newFrame = panel.frame
+        #expect(newFrame.width == 2 * horizontalPadding + iconCellMetrics.cellSize.width, "The panel did not take its new width at once")
+
+        try await waitForOutsideEvent { !container.subviews.contains(leavingCell) }
+        #expect(panel.frame == newFrame, "The running animation moved the panel on")
+        panel.hide()
+    }
+
     // MARK: helpers
 
     /// Two cells, the first selected: apps test.app.0 and test.app.1, or windows 1 and 2.
@@ -401,9 +452,10 @@ final class SwitcherAppearanceTests {
         )
     }
 
-    private func buildState(apps: [SwitcherFakeApp], dimHiddenApps: Bool, whitelisted: Set<String>) -> SwitcherState {
+    /// In one row unless cellsPerRow says otherwise.
+    private func buildState(apps: [SwitcherFakeApp], dimHiddenApps: Bool, whitelisted: Set<String>, cellsPerRow: Int? = nil) -> SwitcherState {
         return SwitcherState(
-            list: SwitcherList(items: .apps(apps, whitelistOnly: false, badges: [:]), cellsPerRow: apps.count),
+            list: SwitcherList(items: .apps(apps, whitelistOnly: false, badges: [:]), cellsPerRow: cellsPerRow ?? apps.count),
             thumbnails: [:],
             cardGlass: nil,
             isFilterEnabled: false,
@@ -421,7 +473,7 @@ final class SwitcherAppearanceTests {
             cardGlass: cardGlass,
             isFilterEnabled: whitelistOnly,
             dimHiddenApps: true,
-            whitelisted: whitelisted ?? Set(apps.map { $0.bundleIdentifier })
+            whitelisted: whitelisted ?? Set(apps.compactMap { $0.bundleIdentifier })
         )
     }
 
@@ -480,13 +532,17 @@ final class SwitcherAppearanceTests {
         }
     }
 
-    /// Within a pixel, as the window server places windows on whole pixels.
     private func expectFrame(_ frame: NSRect, near expectedFrame: NSRect, _ comment: Comment, sourceLocation: SourceLocation = #_sourceLocation) {
+        #expect(isFrame(frame, near: expectedFrame), comment, sourceLocation: sourceLocation)
+    }
+
+    /// Of the same size and within a pixel, as the window server places windows on whole pixels.
+    private func isFrame(_ frame: NSRect, near expectedFrame: NSRect) -> Bool {
         let pixel = 1 / NSScreen.main!.backingScaleFactor
 
-        #expect(abs(frame.minX - expectedFrame.minX) <= pixel, comment, sourceLocation: sourceLocation)
-        #expect(abs(frame.minY - expectedFrame.minY) <= pixel, comment, sourceLocation: sourceLocation)
-        #expect(frame.size == expectedFrame.size, comment, sourceLocation: sourceLocation)
+        if frame.size != expectedFrame.size { return false }
+        if abs(frame.minX - expectedFrame.minX) > pixel { return false }
+        return abs(frame.minY - expectedFrame.minY) <= pixel
     }
 
     /// The first cell's card and its parts, with a known image in the cell's image view.

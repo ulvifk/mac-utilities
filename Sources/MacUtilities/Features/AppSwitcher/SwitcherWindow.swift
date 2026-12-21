@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// One window of an app as the switcher lists it.
 protocol SwitcherWindow {
-    /// The id the window server knows it by, which its thumbnail is captured and kept under; 0 when it is not known.
+    /// The id the window server knows it by, which its thumbnail is captured and kept under.
     var windowID: CGWindowID { get }
     /// The window's own title, or its app's name for an untitled window.
     var title: String { get }

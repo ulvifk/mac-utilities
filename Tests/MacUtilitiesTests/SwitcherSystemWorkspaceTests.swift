@@ -118,6 +118,16 @@ final class SwitcherSystemWorkspaceTests {
         #expect(hiddenOrShownCount == 0, "Stopped workspace reported hiding or showing")
     }
 
+    /// The made-up app has no bundle identifier and answers no accessibility question, as a hung one started by swift run.
+    @Test
+    func unansweringAppWithoutBundleIdentifierHasNoWindows() {
+        let runningApp = RunningApp(runningApplication: app)
+
+        #expect(runningApp.bundleIdentifier == nil, "The made-up app has a bundle identifier")
+        #expect(workspace.getWindows(of: runningApp).isEmpty, "Windows were listed for an app that does not answer")
+        #expect(workspace.getAppsWithWindows([runningApp]).isEmpty, "An app that does not answer counted as having windows")
+    }
+
     private func startObserving() {
         workspace.startObserving(
             onAppTerminated: { processIdentifier in self.terminatedProcessIdentifiers.append(processIdentifier) },
