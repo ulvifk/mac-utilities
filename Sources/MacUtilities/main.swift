@@ -30,6 +30,7 @@ let controller = AppController(
     interface: interface
 )
 application.setActivationPolicy(.accessory)
+application.mainMenu = buildMainMenu()
 application.delegate = controller
 let terminationSignal = quitOnTerminationSignal()
 keepAwake.restoreSleepLeftDisabled()

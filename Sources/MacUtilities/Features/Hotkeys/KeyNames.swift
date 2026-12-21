@@ -1,5 +1,5 @@
 /// [key code] -> what the recorder shows for keys that print nothing.
-private let specialKeyNames: [Int64: String] = [
+private let specialKeyNames: [UInt16: String] = [
     36: "↩", 48: "⇥", 49: "Space", 51: "⌫", 53: "⎋", 76: "⌤", 117: "⌦",
     115: "↖", 119: "↘", 116: "⇞", 121: "⇟",
     123: "←", 124: "→", 125: "↓", 126: "↑",
@@ -8,7 +8,7 @@ private let specialKeyNames: [Int64: String] = [
 ]
 
 /// The key's label on the current keyboard layout: "T" for key code 17 on a US layout.
-func getKeyName(keyCode: Int64) -> String {
+func getKeyName(keyCode: UInt16) -> String {
     if let name = specialKeyNames[keyCode] { return name }
 
     return translateKey(keyCode).uppercased()

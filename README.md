@@ -27,7 +27,7 @@ title follows the pane. A row shows its pane the moment it is pressed, not when 
 mouse is released, and the arrow keys move between rows. The window and every pane
 are built at launch and kept, so opening it or switching panes never waits on
 building one. It opens at 720 by 540 points and can be made larger, or shorter down
-to 420.
+to 420. The usual editing keys work in its text fields, and Cmd+W closes it.
 
 A feature's pane opens with its icon, its name, one line on what it does and the
 switch that turns it on or off. A feature switched off stops on the spot and stays
@@ -35,15 +35,15 @@ off across launches; the rest of its pane is faded and disabled until it is back
 
 General opens with the app's card: how many features are on, and each feature's icon,
 faded while it is off, which opens its pane when clicked. Below it are a "Launch at
-login" switch, which the app switches on by itself on its first launch only, and the
-Accessibility grant. The event tap every shortcut depends on needs the grant and is
-only created at launch, so until it runs a warning card sits above them and the
-General row in the sidebar carries a warning badge. While the grant is missing, the
-card says no shortcut works without it and has a button to the Privacy & Security >
-Accessibility pane; once granted, it offers Reopen MacUtilities, which quits the app
-and opens it again. With the tap running, a checkmark row says access is allowed. The
-grant is re-checked whenever the window comes back to the front. Every change applies
-immediately.
+login" switch, which the app switches on by itself on its first launch only and which
+says why under it when macOS refuses the change, and the Accessibility grant. The
+event tap every shortcut depends on needs the grant and is only created at launch, so
+until it runs a warning card sits above them and the General row in the sidebar
+carries a warning badge. While the grant is missing, the card says no shortcut works
+without it and has a button to the Privacy & Security > Accessibility pane; once
+granted, it offers Reopen MacUtilities, which quits the app and opens it again. With
+the tap running, a checkmark row says access is allowed. The grant is re-checked
+whenever the window comes back to the front. Every change applies immediately.
 
 ## Features
 
@@ -183,7 +183,8 @@ Sources/MacUtilities/
   Settings/           the settings window: its sidebar, the pane selection that tells
                       features when their pane is visible, the header and switch opening
                       every feature's pane, the General pane, the icon tiles and keycaps
-                      the panes share, and the settings smoke test
+                      the panes share, the main menu, never shown, that gives its text
+                      fields the editing keys, and the settings smoke test
   Features/<Name>/    one folder per feature
 scripts/              test.sh, which runs the tests, and render-app-icon.swift, which
                       draws the app icon

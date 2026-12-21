@@ -47,7 +47,12 @@ bindings, each with a `key` and an `action`:
 The file is written on every change made in the pane (pretty-printed, keys sorted)
 and both the file and its directory are watched, so in-place edits and editor
 saves that replace the file apply on the spot while the app runs.
-A file that does not parse is reported on stdout, the bindings in use stay as they
+The file may be a link, to a dotfiles repository for example. Its target's directory
+is then watched too, so a `git pull` replacing the target applies as well, and a
+change in the pane writes the target and leaves the link. Before writing, the pane
+reads the file again and applies its change to what it finds, so it never overwrites
+an edit that has not been noticed yet.
+A file that does not parse is reported in the log, the bindings in use stay as they
 were, and the pane shows the parse error in place of the rows and writes nothing
 until it parses again, so hand edits are never overwritten.
 
@@ -76,39 +81,43 @@ pane says "No Hotkeys" instead and offers Add Hotkey there.
 
 Click the shortcut, a dashed "Record Shortcut" capsule until one is recorded, and
 press the combo; the capsule reads "Press keys…" meanwhile, and the combo then shows
-as keycaps (⌥ ⌘ T). Esc or a click elsewhere stops recording. Only combos with at
-least one modifier are recorded; a bare function key can still be set in the file.
-While recording, no binding fires, so a combo that is already bound can be recorded
-again; the duplicate then shows through the warning.
+as keycaps (⌥ ⌘ T). Esc, a click elsewhere, closing the window or switching to
+another app stops recording. Only combos with at least one modifier are recorded; a
+bare function key can still be set in the file. While recording, no binding fires,
+so a combo that is already bound can be recorded again; the duplicate then shows
+through the warning.
 
 The target is an app picker for the app actions, a text field for the command,
 nothing for keep-awake. Changing the action clears the target. The app picker shows
 the chosen app with its icon ("Choose App" until one is chosen); clicking it opens a
-search over every `.app` in `/Applications`, `/System/Applications`,
-`~/Applications` and their `Utilities` folders, with the cursor in its search
-field. Typing narrows the list to the apps whose name contains the text, ignoring
-case and the spaces around it; text that is only spaces lists every app. While the
-text narrows the list to at least one app, one result is highlighted, the first one
-each time the text changes other than in the spaces around it. Up and Down move the
-highlight, stopping at the first and last result and scrolling it into view, and
-moving the pointer onto a row highlights it. Typing, Up and Down put the highlight
-in the keyboard's hands until the pointer moves onto another row: a row that slides
-under the still pointer, as the keys scroll the list or the typed text changes it,
-does not take the highlight, and neither does the pointer moving within the row it
-rests on. Scrolling with the wheel or trackpad before the pointer has moved leaves
-the highlight with the keys, even when that row scrolls out of view. Once the
-pointer moves onto another row it leads, and scrolling then highlights each row that
-comes under it, until you type or press Up or Down. The highlight stays where the
-keys or the pointer last put it. Click an app, or press Return for the highlighted
-one, to choose it. With no text, nothing is highlighted until Down, Up or the
-pointer highlights a row, so Return does nothing until then.
+search over every `.app` installed at that moment in `/Applications`,
+`/System/Applications`, `~/Applications` and their `Utilities` folders, with the
+cursor in its search field. Typing narrows the list to the apps whose name contains
+the text, ignoring case and the spaces around it; text that is only spaces lists
+every app. While the text narrows the list to at least one app, one result is
+highlighted, the first one each time the text changes other than in the spaces
+around it. Up and Down move the highlight, stopping at the first and last result and
+scrolling it into view, and moving the pointer onto a row highlights it. Typing, Up
+and Down put the highlight in the keyboard's hands until the pointer moves onto
+another row: a row that slides under the still pointer, as the keys scroll the list
+or the typed text changes it, does not take the highlight, and neither does the
+pointer moving within the row it rests on. Scrolling with the wheel or trackpad
+before the pointer has moved leaves the highlight with the keys, even when that row
+scrolls out of view. Once the pointer moves onto another row it leads, and scrolling
+then highlights each row that comes under it, until you type or press Up or Down.
+The highlight stays where the keys or the pointer last put it. Click an app, or
+press Return for the highlighted one, to choose it. With no text, nothing is
+highlighted until Down, Up or the pointer highlights a row, so Return does nothing
+until then.
 
 The warning says another binding has the same key ("Same shortcut as another
 hotkey", on both rows), or names the macOS use of a reserved combo: Cmd+Space
 (Spotlight), Cmd+Tab and Cmd+Shift+Tab (app switching, claimed by macOS or the
 app-switcher feature either way), Cmd+Option+Esc, Ctrl+Cmd+Q, Cmd+Shift+3/4/5 and
-Ctrl+arrows. A warned binding is still saved and still fires where the tap sees the
-key first.
+Ctrl+arrows. Every other combo of Cmd with Tab or grave, such as Cmd+grave or
+Cmd+Option+Tab, warns that the App Switcher takes it while it is on: the switcher
+opens on those keys whatever other modifiers are held, and sees them first. A warned
+binding is still saved and still fires where the tap sees the key first.
 
 Every change is written to the file at once; there is no save button. The pane's
 footer names the file it edits, with a Reveal in Finder button selecting it once the
@@ -119,11 +128,12 @@ file exists.
 `Sources/MacUtilities/Features/Hotkeys/`: `HotkeysFeature` matches tapped key
 presses against the bindings and runs the action off the tap through
 `PerformHotkeyAction`; `HotkeyBindingsStore` reads and writes the file and watches
-it and its directory; `HotkeyBinding`, `KeyCombo`, `ModifierKey`, `HotkeyAction` and
-`HotkeyActionType` are the file's shape, with `KeyNames` turning key codes into
-labels; `HotkeysSettingsView` holds the sections of the settings pane, listing a
-`HotkeyBindingRow` per binding, built from `KeyRecorderField` (wrapping
-`KeyRecorderButton`, which draws a `KeyRecorderLabel`: the capsule, or the combo in
-the shared `KeycapsView`), `AppPicker` over `InstalledApps`, rendering
-`AppPickerState` (the search results and the highlight), and the warnings from
-`HotkeyConflicts`.
+it, its directory and, while it is a link, the directory it leads to;
+`HotkeyBinding`, `KeyCombo`, `ModifierKey`, `HotkeyAction` and `HotkeyActionType`
+are the file's shape, a binding also carrying an id that is not in the file and ties
+its row to it, with `KeyNames` turning key codes into labels; `HotkeysSettingsView`
+holds the sections of the settings pane, listing a `HotkeyBindingRow` per binding,
+built from `KeyRecorderField` (wrapping `KeyRecorderButton`, which draws a
+`KeyRecorderLabel`: the capsule, or the combo in the shared `KeycapsView`),
+`AppPicker` over `InstalledApps`, rendering `AppPickerState` (the search results and
+the highlight), and the warnings from `HotkeyConflicts`.
