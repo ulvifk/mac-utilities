@@ -1,5 +1,4 @@
 import AppKit
-import ApplicationServices
 
 private let finderBundleIdentifier = "com.apple.finder"
 
@@ -8,11 +7,11 @@ func getRegularRunningApps() -> [NSRunningApplication] {
 }
 
 func getAppName(_ app: NSRunningApplication) -> String {
-    return app.localizedName ?? app.bundleIdentifier!
+    return app.localizedName ?? "Process \(app.processIdentifier)"
 }
 
 /// Finder is a regular app too, but quitting it closes every Finder window and the desktop icons, so neither Cmd+Q nor Batch Quit quits it.
-func isQuittable(bundleIdentifier: String) -> Bool {
+func isQuittable(bundleIdentifier: String?) -> Bool {
     return bundleIdentifier != finderBundleIdentifier
 }
 
@@ -24,9 +23,7 @@ func runBatchQuit(_ batchQuitStore: BatchQuitStore) -> Int {
     var quitApps: [NSRunningApplication] = []
 
     for app in getRegularRunningApps() {
-        guard let bundleIdentifier = app.bundleIdentifier else { continue }
-        if !isQuittable(bundleIdentifier: bundleIdentifier) { continue }
-        if !batchQuitStore.isBatchQuitTarget(bundleIdentifier) { continue }
+        if !batchQuitStore.isBatchQuitTarget(app.bundleIdentifier) { continue }
         app.terminate()
         quitApps.append(app)
     }
@@ -56,19 +53,5 @@ func getAppsWithWindows(_ apps: [SwitcherApp]) -> [SwitcherApp] {
 private func hasWindows(_ app: SwitcherApp, processesWithOpenWindows: Set<pid_t>) -> Bool {
     if processesWithOpenWindows.contains(app.processIdentifier) { return true }
 
-    return hasAccessibilityWindows(app)
-}
-
-/// Whether the accessibility API lists a window: one on the current Space, or a minimized or hidden one on any Space. The short messaging
-/// timeout keeps a hung app from stalling the event tap.
-private func hasAccessibilityWindows(_ app: SwitcherApp) -> Bool {
-    let element = AXUIElementCreateApplication(app.processIdentifier)
-    AXUIElementSetMessagingTimeout(element, 0.1)
-
-    var value: CFTypeRef?
-    if AXUIElementCopyAttributeValue(element, kAXWindowsAttribute as CFString, &value) != .success { return false }
-
-    guard let windows = value as? [AXUIElement] else { return false }
-
-    return !windows.isEmpty
+    return hasAccessibilityWindow(app)
 }

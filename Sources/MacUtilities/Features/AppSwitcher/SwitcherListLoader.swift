@@ -85,6 +85,6 @@ final class SwitcherListLoader {
         if !whitelistStore.isFilterEnabled { return [] }
 
         let whitelist = whitelistStore.getWhitelist()
-        return apps.filter { whitelist.contains($0.bundleIdentifier) }
+        return apps.filter { $0.isWhitelisted(in: whitelist) }
     }
 }

@@ -9,7 +9,7 @@ var captureBackdrop: NSWindow?
 /// Opens a switcher panel once without a keyboard, prints its geometry, the Dock badges and how long one read of the Dock takes, captures it to
 /// smokeCapturePath once the hints have come in and exits:
 /// - APP_SWITCHER_SMOKE_INDEX picks the selected item, 1 by default
-/// - APP_SWITCHER_SMOKE_FILTER=1 or 0 writes the filter preference first
+/// - the argument -filterEnabled 1 or 0 sets the filter, which UserDefaults reads from the arguments for this run only, saving nothing
 /// - APP_SWITCHER_SMOKE_WINDOWS=1 lists the frontmost app's windows instead of the apps
 final class AppSwitcherSmokeTest {
     private let panel: GlassSwitcherPanel
@@ -38,8 +38,6 @@ final class AppSwitcherSmokeTest {
     }
 
     func run() {
-        settings.whitelistStore.setFilterEnabled(environment["APP_SWITCHER_SMOKE_FILTER"] == "1")
-
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             self.showPanel()
         }

@@ -151,6 +151,20 @@ final class SwitcherListTests {
         #expect(!list.items.isWhitelistOnly)
     }
 
+    /// Such as an app started by swift run: listed like any other, but the whitelist cannot name it.
+    @Test
+    func appWithoutBundleIdentifierIsListedUnlessFiltered() {
+        let defaults = testDefaults.buildUserDefaults()
+        let whitelistStore = WhitelistStore(defaults: defaults)
+        workspace.runningApps[1].bundleIdentifier = nil
+        whitelistStore.setListed("test.app.2", true)
+
+        #expect(getProcessIdentifiers(buildLoader(defaults: defaults).loadAppList()) == [0, 1, 2, 3, 4])
+
+        whitelistStore.setFilterEnabled(true)
+        #expect(getProcessIdentifiers(buildLoader(defaults: defaults).loadAppList()) == [2])
+    }
+
     @Test
     func rowWidthFollowsTheRememberedPanelWidth() {
         let defaults = testDefaults.buildUserDefaults()
@@ -249,7 +263,7 @@ final class SwitcherListTests {
                                   panelWidthStore: PanelWidthStore(defaults: defaults), dockBadgeStore: DockBadgeStore(defaults: defaults))
     }
 
-    private func getBundleIdentifiers(_ list: SwitcherList) -> [String] {
+    private func getBundleIdentifiers(_ list: SwitcherList) -> [String?] {
         guard case .apps(let apps, _, _) = list.items else { return [] }
         return apps.map { $0.bundleIdentifier }
     }

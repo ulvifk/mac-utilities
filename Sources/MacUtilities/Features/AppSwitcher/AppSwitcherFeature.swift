@@ -269,8 +269,10 @@ final class AppSwitcherFeature: Feature {
         }
     }
 
+    /// Does nothing on an app without a bundle identifier, which the whitelist cannot name.
     private func toggleSelectedAppWhitelisted(_ list: SwitcherList) {
-        let bundleIdentifier = list.selectedApp.bundleIdentifier
+        guard let bundleIdentifier = list.selectedApp.bundleIdentifier else { return }
+
         let listed = !settings.whitelistStore.isListed(bundleIdentifier)
 
         settings.whitelistStore.setListed(bundleIdentifier, listed)

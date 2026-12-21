@@ -18,9 +18,9 @@ final class SwitcherFakeWorkspace: SwitcherWorkspace {
     private(set) var windowQueryProcessIdentifiers: [pid_t] = [] // of the apps whose windows were asked for, in order
     private(set) var dockBadgeQueryCount = 0
 
-    var activatedBundleIdentifiers: [String] = []
-    var quitBundleIdentifiers: [String] = []
-    var hiddenBundleIdentifiers: [String] = []
+    var activatedBundleIdentifiers: [String?] = []
+    var quitBundleIdentifiers: [String?] = []
+    var hiddenBundleIdentifiers: [String?] = []
     var raisedWindowIDs: [CGWindowID] = []
     private(set) var batchQuitCount = 0
 
@@ -100,7 +100,7 @@ final class SwitcherFakeWorkspace: SwitcherWorkspace {
 }
 
 final class SwitcherFakeApp: SwitcherApp {
-    var bundleIdentifier: String
+    var bundleIdentifier: String?
     let processIdentifier: pid_t
     /// /Applications/Test 0.app for test.app.0; a second instance of an app shares its first's.
     var bundleURL: URL?

@@ -6,12 +6,11 @@ private typealias CopyWindowsWithOptionsAndTags = @convention(c) (Int32, UInt32,
 
 private let anyOwner: UInt32 = 0 // windows of every connection, not only ours
 private let openWindowsOnly: UInt32 = 0 // the invisible-window flags would add closed windows still kept ordered out
-private let normalWindowLayer = Int(CGWindowLevelForKey(.normalWindow)) // no palettes, panels or menu bar strips
 
-/// The processes with an open window on any Space of any display, full-screen ones included. The public window list cannot tell a window on
-/// another Space from a closed one kept ordered out, so each Space's windows come from the window server's private listing per Space, which
-/// leaves closed windows out. Minimized windows and hidden apps' windows are ordered out too, so they are missing here. CGS* is not in the SDK
-/// but still in the dylib.
+/// The processes with an ordinary window open on any Space of any display, full-screen ones included. The public window list cannot tell a
+/// window on another Space from a closed one kept ordered out, so each Space's windows come from the window server's private listing per
+/// Space, which leaves closed windows out. Minimized windows and hidden apps' windows are ordered out too, so they are missing here. CGS* is
+/// not in the SDK but still in the dylib.
 func getProcessesWithOpenWindowsOnAnySpace() -> Set<pid_t> {
     let handle = dlopen(nil, RTLD_NOW)
     let getMainConnection = unsafeBitCast(dlsym(handle, "CGSMainConnectionID")!, to: GetMainConnectionID.self)
@@ -25,9 +24,9 @@ func getProcessesWithOpenWindowsOnAnySpace() -> Set<pid_t> {
     let windows = copyWindows(connection, anyOwner, getSpaceIDs(displays) as CFArray, openWindowsOnly, &setTags, &clearTags).takeRetainedValue()
 
     var processes = Set<pid_t>()
-    for window in getWindowDescriptions(windows as! [CGWindowID]) {
-        if window[kCGWindowLayer as String] as! Int != normalWindowLayer { continue }
-        processes.insert(window[kCGWindowOwnerPID as String] as! pid_t)
+    for window in getWindowServerWindows(windows as! [CGWindowID]).values {
+        if !isOrdinaryWindow(window) { continue }
+        processes.insert(window.processIdentifier)
     }
 
     return processes
@@ -43,13 +42,4 @@ private func getSpaceIDs(_ displays: [[String: Any]]) -> [Int] {
     }
 
     return spaceIDs
-}
-
-/// Describes only the given windows, far cheaper than the whole session's window list. CGWindowListCreateDescriptionFromArray takes the ids
-/// themselves as the array's values, not as CFNumbers; handed CFNumbers it finds no window.
-private func getWindowDescriptions(_ windowIDs: [CGWindowID]) -> [[String: Any]] {
-    var values = windowIDs.map { UnsafeRawPointer(bitPattern: UInt($0)) }
-    let array = CFArrayCreate(nil, &values, values.count, nil)!
-
-    return CGWindowListCreateDescriptionFromArray(array) as! [[String: Any]]
 }

@@ -22,13 +22,14 @@ look and darkness, sets up Batch Quit and runs it, and lists the in-switcher sho
 as keycaps, the switching ones apart from the ones acting on apps. Each section has a
 line under it saying what its settings mean. The whitelist and the Batch Quit list are
 each picked with a button counting their listed apps that are running; it opens a
-checklist of the running regular apps (for Batch Quit all but Finder), the ones listed
-at that moment on top above a divider, which stays open while several are checked and
-keeps its rows in place meanwhile. A listed app that is not running stays on its list
-but only shows in the checklist while it runs. Batch Quit quits either the listed apps
-or the unlisted ones, set with Quit: Listed apps / Unlisted apps, its list's row named
-"Apps to quit" or "Apps to keep" by the mode. Changes made there and with the shortcuts
-below show up in each other on the spot.
+checklist of the running regular apps with a bundle identifier, which the lists name
+them by (for Batch Quit all but Finder), the ones listed at that moment on top above a
+divider, which stays open while several are checked and keeps its rows in place
+meanwhile. A listed app that is not running stays on its list but only shows in the
+checklist while it runs. Batch Quit quits either the listed apps or the unlisted ones,
+set with Quit: Listed apps / Unlisted apps, its list's row named "Apps to quit" or "Apps
+to keep" by the mode. Changes made there and with the shortcuts below show up in each
+other on the spot.
 
 While the feature is on, the menu bar popover has a Batch Quit tile too, named Quit
 Listed Apps or Quit Unlisted Apps by the mode. Clicking it runs Batch Quit; for 1.2
@@ -71,10 +72,18 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
   listed, having no window, being hidden by the filter or being a menu bar app: the app
   used before is then the first one listed, and Cmd+Tab starts there instead of at the
   second one. Cmd+Shift+Tab starts at the last one either way.
-- Apps without open windows are left out, each instance by its own windows. Windows on
-  every Space count, other displays' and full-screen ones included, so the list is the
-  same on every Space, as with the native switcher. Switching to an app whose windows
-  are all on another Space moves there, as macOS does.
+- Apps without open windows are left out, each instance by its own windows; Finder too,
+  whose desktop is no window. Windows on every Space count, other displays' and
+  full-screen ones included, so the list is the same on every Space, as with the native
+  switcher. Switching to an app whose windows are all on another Space moves there, as
+  macOS does.
+- Every window Cmd+` would list counts as open, and so does a borderless one, but a fully
+  transparent window, a palette or a floating widget does not keep its app listed. A
+  window pinned above the others counts only from the Space it is on, as on another one
+  macOS does not tell it from a palette, or while it is minimized or its app hidden.
+- An app without a bundle identifier, such as one started by `cargo run` or `swift run`,
+  is listed, switched to, hidden and quit like any other, but cannot be whitelisted:
+  Cmd+W does nothing on it, and with only the whitelist listed it is left out.
 - Hidden apps stay listed, whether they were hidden with Cmd+H here or anywhere else;
   releasing Cmd on one unhides and activates it. "Dim hidden apps" in settings defaults
   to on and gives hidden icons 40% opacity. Turn it off for normal opacity; the choice
@@ -134,22 +143,23 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
   On Finder it does nothing: quitting it closes every Finder window and the desktop
   icons.
 - Cmd+Shift+Q while the switcher is open runs Batch Quit, the same as the settings
-  button and the popover tile: it quits the running apps on the Batch Quit list, or
-  with Quit set to Unlisted apps every running regular app not on it. Shift held to
-  cycle backward makes a Q press a Batch Quit too, not a Cmd+Q. The list is saved
-  apart from the whitelist, which plays no part: an app can be on both or neither. An
-  empty list quits nothing, or everything in the second mode. Finder is never offered
-  for the list nor quit. Each app gets a normal quit, so one with unsaved changes
-  shows its dialog and stays listed until it has quit; the others leave the list as
-  they quit. An app that submitted launchd jobs of its own, like an updater, would
-  stay in the Dock as running in the background after it quits. So once it has quit,
-  Batch Quit removes those jobs, the ones the Dock's Stop Running in Background
-  removes, but only after each has finished on its own: stopped, with exit status 0.
-  A job that failed may be about to be relaunched to retry, as an updater does
+  button and the popover tile: it quits the running apps on the Batch Quit list, or with
+  Quit set to Unlisted apps every running regular app not on it. Shift held to cycle
+  backward makes a Q press a Batch Quit too, not a Cmd+Q. The list is saved apart from
+  the whitelist, which plays no part: an app can be on both or neither. An empty list
+  quits nothing, or everything in the second mode. Finder is never offered for the list
+  nor quit, and neither is an app without a bundle identifier, in either mode: the list
+  cannot name it, so there would be no way to keep it. Each app gets a normal quit, so
+  one with unsaved changes shows its dialog and stays listed until it has quit; the
+  others leave the list as they quit. An app that submitted launchd jobs of its own,
+  like an updater, would stay in the Dock as running in the background after it quits.
+  So once it has quit, Batch Quit removes those jobs, the ones the Dock's Stop Running
+  in Background removes, but only after each has finished on its own: stopped, with exit
+  status 0. A job that failed may be about to be relaunched to retry, as an updater does
   mid-install, so it is left alone. That way an update installed right after the quit
-  still finishes. It checks once a second and gives up after two minutes, so an app
-  kept open at its unsaved-changes dialog, or a job that keeps running or failing,
-  stays as it is.
+  still finishes. It checks once a second and gives up after two minutes, so an app kept
+  open at its unsaved-changes dialog, or a job that keeps running or failing, stays as
+  it is.
 - Cmd+H while the switcher is open hides the selected app; it stays listed, and
   a second press does nothing.
 - Esc closes the switcher without activating anything, including when pressed before
@@ -161,12 +171,13 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
   behind the panel.
 - Once the switcher has been open for 0.9 seconds, the panel grows a band along its
   bottom edge, its top edge and the icons staying in place, and a dark tray fades in
-  there with the shortcuts, each key in a keycap and worded for the selection: ⌘W Add
-  to Whitelist or Remove from Whitelist, ⌘F Turn Filter On or Turn Filter Off by the
-  filter switch, ⌘H Hide (left out for a hidden app), ⌘Q Quit (left out for Finder),
-  ⇧⌘Q Batch Quit and esc Cancel. A quick Cmd+Tab never shows it. The tray is centered
-  and stays inside the panel: a hint that does not fit is left out, the ones earlier in
-  that list kept longest, so a panel one icon wide still offers the shortest, ⌘Q Quit.
+  there with the shortcuts, each key in a keycap and worded for the selection: ⌘W Add to
+  Whitelist or Remove from Whitelist (left out for an app without a bundle identifier),
+  ⌘F Turn Filter On or Turn Filter Off by the filter switch, ⌘H Hide (left out for a
+  hidden app), ⌘Q Quit (left out for Finder), ⇧⌘Q Batch Quit and esc Cancel. A quick
+  Cmd+Tab never shows it. The tray is centered and stays inside the panel: a hint that
+  does not fit is left out, the ones earlier in that list kept longest, so a panel one
+  icon wide still offers the shortest, ⌘Q Quit.
 - Each shortcut says what it did for 1.2 seconds in the hints' place, on a tray of its
   own: Added to Whitelist or Removed from Whitelist; Showing Whitelist or Showing All
   Apps, or No Whitelisted Apps Open when the filter was turned on with none of them to
@@ -189,8 +200,9 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
   brings only the selected window to the front, unminimizing it if needed. A quick
   Cmd+` switches to the window behind the current one without showing the panel.
 - The whitelist and the filter play no part: every standard window and dialog of the
-  app on the current Space is listed, minimized ones included. Palettes and other
-  floating windows are left out.
+  app on the current Space is listed, minimized ones included, and a standard window
+  pinned above the others too, such as a video player's. Palettes, floating widgets and
+  fully transparent windows are left out.
 - Each window shows a thumbnail of its content, covered windows included, with its
   title under it (the app's name for an untitled window). A window shows its app's
   icon until its thumbnail arrives a moment after the panel opens; opening it again on
@@ -243,13 +255,15 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
   (the visible size and thumbnail capture) and `SwitcherPanel`, with `SwitcherApp` and
   `SwitcherWindow` as the switcher's own notion of an app and a window. The real ones
   are `SystemSwitcherWorkspace` (NSWorkspace, `RecentAppsTracker`, `RunningApps.swift`,
-  `SpaceWindows.swift` asking the window server for the open windows on other Spaces,
+  `SpaceWindows.swift` asking the window server for the open windows on every Space,
   `AppWindows.swift` listing an app's windows as `AppWindow`s through the accessibility
-  API, and `DockBadges.swift` reading the `AXStatusLabel` and `AXURL` of each
-  `AXApplicationDockItem` in the Dock's `AXList`), `SystemSwitcherScreen`
-  (ScreenCaptureKit), `GlassSwitcherPanel` and `RunningApp`.
+  API, `SwitchableWindows.swift` with the rules saying which of those windows count for
+  Cmd+Tab and which Cmd+` lists, and `DockBadges.swift` reading the `AXStatusLabel` and
+  `AXURL` of each `AXApplicationDockItem` in the Dock's `AXList`),
+  `SystemSwitcherScreen` (ScreenCaptureKit), `GlassSwitcherPanel` and `RunningApp`.
 - `GlassSwitcherPanel` is the window: it orders itself in and out, places itself
-  (`getPreviewFrame` beside settings) and grows for the hint band. What it draws is a
+  (`getPreviewFrame` beside settings) and grows for the hint band, placing each new
+  frame by the one it is moving to, not by where an animation has it. What it draws is a
   `SwitcherPanelContent`, which builds and updates the views from a `SwitcherState`
   without needing a window: a `SwitcherContentView` laid out from the top down by
   `SwitcherLayout`, `IconCellView` (with a `DockBadgeView` for a badged app) or
@@ -289,21 +303,22 @@ one read of the Dock took, capture it to `/tmp/app-switcher-smoke.png` once the 
 have come in and exit:
 
 ```sh
-APP_SWITCHER_SMOKE_TEST=1 APP_SWITCHER_SMOKE_INDEX=3 APP_SWITCHER_SMOKE_FILTER=1 \
-  ./MacUtilities.app/Contents/MacOS/MacUtilities
+APP_SWITCHER_SMOKE_TEST=1 APP_SWITCHER_SMOKE_INDEX=3 \
+  ./MacUtilities.app/Contents/MacOS/MacUtilities -filterEnabled 1
 ```
 
-`APP_SWITCHER_SMOKE_INDEX` picks the selected app (default 1),
-`APP_SWITCHER_SMOKE_FILTER=1/0` writes the filter preference before showing the panel,
-`APP_SWITCHER_SMOKE_WINDOWS=1` lists the frontmost app's windows instead of the apps
-(pick an index below their count) and `APP_SWITCHER_SMOKE_DARK=1` swaps the gradient
-behind the panel for a dark one. The line starting `smoke: dockBadges=` shows what the
-Dock reported (by bundle URL), `dockReadMs` how long that read took, whether the switch
-is on, and the badges the listed apps got (by name). The smoke test reads the Dock
-itself just before the list is loaded, whatever the switch says, so with the switch on
-the Dock is read twice and `dockReadMs` times the first read. The capture is a
-screen-region capture of our own windows, so it needs no Screen Recording permission but
-only shows the desktop and this app; the window thumbnails need Screen Recording for the
-terminal running it. A gradient window is put behind the panel first, so the glass has
-something to blur. The smoke test, `AppSwitcherSmokeTest`, runs from the feature's
-start, so the App Switcher toggle must be on.
+`APP_SWITCHER_SMOKE_INDEX` picks the selected app (default 1), the argument
+`-filterEnabled 1` or `0` sets the filter for this run only, without saving it (left
+out, the saved one holds), `APP_SWITCHER_SMOKE_WINDOWS=1` lists the frontmost app's
+windows instead of the apps (pick an index below their count) and
+`APP_SWITCHER_SMOKE_DARK=1` swaps the gradient behind the panel for a dark one. The line
+starting `smoke: dockBadges=` shows what the Dock reported (by bundle URL), `dockReadMs`
+how long that read took, whether the switch is on, and the badges the listed apps got
+(by name). The smoke test reads the Dock itself just before the list is loaded, whatever
+the switch says, so with the switch on the Dock is read twice and `dockReadMs` times the
+first read. The capture is a screen-region capture of our own windows, so it needs no
+Screen Recording permission but only shows the desktop and this app; the window
+thumbnails need Screen Recording for the terminal running it. A gradient window is put
+behind the panel first, so the glass has something to blur. The smoke test,
+`AppSwitcherSmokeTest`, runs from the feature's start, so the App Switcher toggle must
+be on.

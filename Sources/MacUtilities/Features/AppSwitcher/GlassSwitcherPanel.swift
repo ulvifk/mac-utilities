@@ -5,6 +5,8 @@ import QuartzCore
 /// itself in and out, places itself and grows for the hint band; what it draws is the content's. Not final so tests can keep it off the screen.
 class GlassSwitcherPanel: NSPanel, SwitcherPanel {
     private let content = SwitcherPanelContent()
+    /// Where the panel is, or is moving to. The next frame is placed by it: the live frame is anywhere on the way during an animation.
+    private var targetFrame = NSRect.zero
     private var hintShowing: DispatchWorkItem?
     private var feedbackHiding: DispatchWorkItem?
 
@@ -47,6 +49,7 @@ class GlassSwitcherPanel: NSPanel, SwitcherPanel {
         content.rebuild(state: state, glassStore: glassStore, showsHintsAtOnce: false)
         attachContent()
         center()
+        setFrameAtOnce(frame)
         orderFrontFadingIn()
     }
 
@@ -58,8 +61,8 @@ class GlassSwitcherPanel: NSPanel, SwitcherPanel {
     }
 
     func positionPreview(beside settingsWindow: NSWindow) {
-        setFrame(getPreviewFrame(contentSize: frame.size, settingsFrame: settingsWindow.frame,
-                                 screenFrame: settingsWindow.screen!.visibleFrame), display: true)
+        setFrameAtOnce(getPreviewFrame(contentSize: content.layout.contentSize, settingsFrame: settingsWindow.frame,
+                                       screenFrame: settingsWindow.screen!.visibleFrame))
     }
 
     func update(state: SwitcherState) {
@@ -77,13 +80,12 @@ class GlassSwitcherPanel: NSPanel, SwitcherPanel {
     /// Shrinks around the panel's own middle while the cell goes.
     func removeApp(at index: Int, state: SwitcherState) {
         let leavingCell = content.removeCell(at: index, state: state)
-        let contentSize = content.layout.contentSize
 
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = removalDuration
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             content.animateRemoval(of: leavingCell)
-            animator().setFrame(getFrame(centeredOnX: frame.midX, contentSize: contentSize), display: true)
+            animateFrame(to: getFrame(centeredOnX: targetFrame.midX))
         }, completionHandler: {
             leavingCell.removeFromSuperview()
         })
@@ -92,7 +94,7 @@ class GlassSwitcherPanel: NSPanel, SwitcherPanel {
     /// Centered on the screen, so the cells follow the edge drag live.
     func resize(state: SwitcherState) {
         content.relayout(state: state)
-        setFrame(getFrame(centeredOnX: screen!.visibleFrame.midX, contentSize: content.layout.contentSize), display: true)
+        setFrameAtOnce(getFrame(centeredOnX: screen!.visibleFrame.midX))
     }
 
     func showHintsAfterDelay() {
@@ -153,16 +155,32 @@ class GlassSwitcherPanel: NSPanel, SwitcherPanel {
         NSAnimationContext.runAnimationGroup { context in
             context.duration = hintFadeDuration
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            animator().setFrame(alignToPixels(NSRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)), display: true)
+            animateFrame(to: alignToPixels(NSRect(x: targetFrame.minX, y: targetFrame.maxY - height, width: targetFrame.width, height: height)))
         }
     }
 
-    /// At the panel's current height. Removal shrinks around the panel's own middle; a resize centers on the screen instead, because keeping the
-    /// current center would drift half a pixel every other snap as the widths alternate between odd and even.
-    private func getFrame(centeredOnX centerX: CGFloat, contentSize: NSSize) -> NSRect {
+    /// Also ends a frame animation still running, which would otherwise carry on over a frame set directly.
+    private func setFrameAtOnce(_ frame: NSRect) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            animateFrame(to: frame)
+        }
+    }
+
+    /// With the duration of the animation group it is called in, replacing a frame animation still running.
+    private func animateFrame(to frame: NSRect) {
+        targetFrame = frame
+        animator().setFrame(frame, display: true)
+    }
+
+    /// The content's size around the height the panel is at. Removal shrinks around the panel's own middle; a resize centers on the screen
+    /// instead, because keeping the current center would drift half a pixel every other snap as the widths alternate between odd and even.
+    private func getFrame(centeredOnX centerX: CGFloat) -> NSRect {
+        let contentSize = content.layout.contentSize
+
         return alignToPixels(NSRect(
             x: centerX - contentSize.width / 2,
-            y: frame.midY - contentSize.height / 2,
+            y: targetFrame.midY - contentSize.height / 2,
             width: contentSize.width,
             height: contentSize.height
         ))
