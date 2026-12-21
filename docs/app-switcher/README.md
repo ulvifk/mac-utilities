@@ -53,20 +53,24 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
 - Up / Down arrow move the selection to the icon drawn nearest above or below it,
   wrapping between the top and bottom rows; of two equally near icons, the left one.
 - Click an icon to switch to it.
+- The panel comes 0.1 seconds after the list is loaded, itself a moment after the press.
+  Releasing Cmd before that switches at once and the panel is never built, so a quick
+  Cmd+Tab does not flash it.
 - From the switching shortcut until the switcher closes, no key press reaches the app
   behind the panel: a key that is no switcher shortcut does nothing, and before the
-  panel is up only the switching shortcuts and Esc count. Holding Tab, ` or an arrow
+  panel is up only the ones moving the selection and Esc count. Holding Tab, ` or an arrow
   keeps moving the selection; the shortcuts acting on apps act once per press. The
   repeats of a key still held when the switcher closes are swallowed too.
 - The letters of the shortcuts go by the character the key types with Cmd held on the
   current keyboard layout, as in menus, so Cmd+Q is the Q of an AZERTY keyboard too.
   Tab, `, the arrows and Esc go by their place on the keyboard.
-- Apps are listed most recently used first: the app frontmost when the switcher was
-  last switched on counts as used then, and each app activated since as used when it was
-  activated. Switching the App Switcher off and on again starts over from the frontmost
-  app. Apps not used since then, such as ones launched in the background or as login
-  items, follow them in the order macOS lists them; so does an app that quit and was
-  opened again without being activated. Each running instance of an app is listed
+- Apps are listed most recently used first. What was used before the switcher was last
+  switched on, at launch or in settings, it reads off the screen then: the frontmost app
+  comes first, the others with a window in view follow by their frontmost window, front
+  to back. Each app activated since moves to the front. Apps with neither, such as ones
+  hidden or on another Space at that moment or launched in the background later, follow
+  in the order macOS lists them; so does an app that quit and was opened again without
+  being activated. Each running instance of an app is listed
   in its own place, so a quick Cmd+Tab goes to the app used before, even when the
   frontmost app has a second instance. It does so too when the frontmost app is not
   listed, having no window, being hidden by the filter or being a menu bar app: the app
@@ -174,10 +178,10 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
   there with the shortcuts, each key in a keycap and worded for the selection: ⌘W Add to
   Whitelist or Remove from Whitelist (left out for an app without a bundle identifier),
   ⌘F Turn Filter On or Turn Filter Off by the filter switch, ⌘H Hide (left out for a
-  hidden app), ⌘Q Quit (left out for Finder), ⇧⌘Q Batch Quit and esc Cancel. A quick
-  Cmd+Tab never shows it. The tray is centered and stays inside the panel: a hint that
-  does not fit is left out, the ones earlier in that list kept longest, so a panel one
-  icon wide still offers the shortest, ⌘Q Quit.
+  hidden app), ⌘Q Quit (left out for Finder), ⇧⌘Q Batch Quit and esc Cancel. The tray is
+  centered and stays inside the panel: a hint that does not fit is left out, the ones
+  earlier in that list kept longest, so a panel one icon wide still offers the shortest,
+  ⌘Q Quit.
 - Each shortcut says what it did for 1.2 seconds in the hints' place, on a tray of its
   own: Added to Whitelist or Removed from Whitelist; Showing Whitelist or Showing All
   Apps, or No Whitelisted Apps Open when the filter was turned on with none of them to
@@ -186,6 +190,17 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
   Added to Whitelist and Showing Whitelist are green like the Whitelist capsule, the
   others dark like the hints. A shortcut pressed before the hints came in grows the
   band for its feedback, and the hints follow.
+- With VoiceOver on, the switcher speaks the selected item when the panel comes and each
+  time the selection moves: the app's name, with its Dock badge if it has one ("Mail,
+  badge 3"), or the window's title. It also speaks what a shortcut did, in the words of
+  its feedback. It stops when the switcher closes, and a quick switch says nothing. The
+  speech is the switcher's own, asking for VoiceOver's voice settings, because VoiceOver
+  is reported to ignore the announcements of an app that is not in front, which this one
+  rarely is. So it does not reach a braille display, and the first one after launch
+  starts up to a second late.
+- With Reduce Motion on in System Settings, nothing slides: the highlight, the panel
+  growing its band and a quit app's icon leaving are at their end at once. The fades of
+  the panel, the hints and the feedback stay.
 - Dragging the panel's left or right edge with the mouse changes its width by whole
   icons, the rows re-wrapping live; the panel stays centered. The horizontal resize
   cursor shows over the edge. The width is clamped between one icon and the visible
@@ -198,7 +213,8 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
 - Cmd+` / Cmd+Shift+` open the panel on the windows of the app that is frontmost at
   that moment, frontmost window first, and cycle forward and backward; releasing Cmd
   brings only the selected window to the front, unminimizing it if needed. A quick
-  Cmd+` switches to the window behind the current one without showing the panel.
+  Cmd+` switches to the window behind the current one without showing the panel, as a
+  quick Cmd+Tab does.
 - The whitelist and the filter play no part: every standard window and dialog of the
   app on the current Space is listed, minimized ones included, and a standard window
   pinned above the others too, such as a video player's. Palettes, floating widgets and
@@ -237,9 +253,13 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
   (`getSwitcherShortcut`, pure over key code, modifiers and the layout's characters,
   which `Core/KeyTranslation.swift` looks up) and acts on it by its `SwitcherPhase`:
   closed, a `SwitcherOpening` collecting the presses that arrive before the list is
-  loaded, or open on a `SwitcherList`. The tap callback never does real
-  work; everything is queued on the main queue through `SwitcherSession`s, renewed when
-  the feature stops, when an opening starts or the switcher closes, and when the
+  loaded, waiting to show with a `SwitcherList` whose selection already moves, or open on
+  one. The wait, `showDelay`, goes through a function it is handed. In the tap callback
+  it only redraws the panel already up for a move or for Cmd+W (which also saves the
+  whitelist), hides it or the preview, and asks an app to activate, hide or quit. The
+  slower work (loading the list, building or growing the panel, raising a window, Batch
+  Quit and announcing) is queued on the main queue through `SwitcherSession`s, renewed
+  when the feature stops, when an opening starts or the switcher closes, and when the
   preview hides, so queued work for a panel or state that is gone does nothing.
 - `SwitcherList` is the listed `SwitcherItems` (apps, or one app's windows), the row
   width and the selection, a value whose changes (advancing, moving between rows,
@@ -252,20 +272,24 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
   the switcher is up. `WindowThumbnailCache` keeps the thumbnails both share.
 - The system is reached through `SwitcherWorkspace` (running apps, the activation order,
   windows, Batch Quit, the Dock's badges, and quit/hide notifications), `SwitcherScreen`
-  (the visible size and thumbnail capture) and `SwitcherPanel`, with `SwitcherApp` and
+  (the visible size and thumbnail capture), `SwitcherAnnouncer` (speaking the selection
+  and the feedback) and `SwitcherPanel`, with `SwitcherApp` and
   `SwitcherWindow` as the switcher's own notion of an app and a window. The real ones
-  are `SystemSwitcherWorkspace` (NSWorkspace, `RecentAppsTracker`, `RunningApps.swift`,
+  are `SystemSwitcherWorkspace` (NSWorkspace, `RecentAppsTracker` following the
+  activations from the order of the windows on screen, `RunningApps.swift`,
   `SpaceWindows.swift` asking the window server for the open windows on every Space,
   `AppWindows.swift` listing an app's windows as `AppWindow`s through the accessibility
   API, `SwitchableWindows.swift` with the rules saying which of those windows count for
   Cmd+Tab and which Cmd+` lists, and `DockBadges.swift` reading the `AXStatusLabel` and
   `AXURL` of each `AXApplicationDockItem` in the Dock's `AXList`),
-  `SystemSwitcherScreen` (ScreenCaptureKit), `GlassSwitcherPanel` and `RunningApp`.
+  `SystemSwitcherScreen` (ScreenCaptureKit), `VoiceOverAnnouncer` (a speech synthesizer,
+  silent while VoiceOver is off), `GlassSwitcherPanel` and `RunningApp`.
 - `GlassSwitcherPanel` is the window: it orders itself in and out, places itself
   (`getPreviewFrame` beside settings) and grows for the hint band, placing each new
   frame by the one it is moving to, not by where an animation has it. What it draws is a
   `SwitcherPanelContent`, which builds and updates the views from a `SwitcherState`
-  without needing a window: a `SwitcherContentView` laid out from the top down by
+  without needing a window, aligned to the pixels of the screen whose scale the panel
+  hands it when it builds them: a `SwitcherContentView` laid out from the top down by
   `SwitcherLayout`, `IconCellView` (with a `DockBadgeView` for a badged app) or
   `WindowCellView` (both `SwitcherCellView`s with a `SwitcherCardView`),
   `WhitelistBadgeView`, the `ResizeHandleView` strips and `HintBandView`, which shows
@@ -287,9 +311,10 @@ Filter on, only the whitelist, the Whitelist capsule above the icons:
 
 `Tests/MacUtilitiesTests/` test it in-process: `AppSwitcherFeatureTests`,
 `AppSwitcherKeyRoutingTests` (which presses are swallowed in each phase),
-`AppSwitcherOpenPanelTests` and `AppSwitcherPreviewTests` drive the feature through
-`AppSwitcherTestHarness` on fakes of the boundaries and the keyboard layout
-(`SwitcherFake*`).
+`AppSwitcherShowDelayTests` (what arrives between the press and the panel),
+`AppSwitcherOpenPanelTests`, `AppSwitcherAnnouncementTests` and `AppSwitcherPreviewTests`
+drive the feature through `AppSwitcherTestHarness` on fakes of the boundaries, the
+keyboard layout and the wait before the panel (`SwitcherFake*`).
 `SwitcherAppearanceTests` run the real `GlassSwitcherPanel` as `SwitcherTestGlassPanel`,
 whose ordering in and out only flips `isVisible`, so no window reaches the screen (the
 panel class is not `final` for this), and draw the rest into a `SwitcherPanelContent`.

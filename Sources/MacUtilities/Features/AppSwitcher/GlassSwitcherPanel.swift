@@ -4,13 +4,15 @@ import QuartzCore
 /// A borderless floating window on every Space that never takes keyboard focus, its content the glass of a SwitcherPanelContent. It orders
 /// itself in and out, places itself and grows for the hint band; what it draws is the content's. Not final so tests can keep it off the screen.
 class GlassSwitcherPanel: NSPanel, SwitcherPanel {
-    private let content = SwitcherPanelContent()
+    private let content: SwitcherPanelContent
     /// Where the panel is, or is moving to. The next frame is placed by it: the live frame is anywhere on the way during an animation.
     private var targetFrame = NSRect.zero
     private var hintShowing: DispatchWorkItem?
     private var feedbackHiding: DispatchWorkItem?
 
-    init() {
+    /// isMotionReduced: the system's Reduce Motion setting, asked for each slide.
+    init(isMotionReduced: @escaping () -> Bool) {
+        content = SwitcherPanelContent(isMotionReduced: isMotionReduced)
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 100, height: 100),
             styleMask: [.borderless, .nonactivatingPanel],
@@ -43,10 +45,10 @@ class GlassSwitcherPanel: NSPanel, SwitcherPanel {
         return !content.isFrosted
     }
 
-    /// Lets the resize cursor show over the edges first, while the app stays inactive.
+    /// On NSScreen.main, where center() puts it. Lets the resize cursor show over the edges first, while the app stays inactive.
     func show(state: SwitcherState, glassStore: GlassStore) {
         enableCursorChangesWhileInactive()
-        content.rebuild(state: state, glassStore: glassStore, showsHintsAtOnce: false)
+        content.rebuild(state: state, glassStore: glassStore, pixelScale: NSScreen.main!.backingScaleFactor, showsHintsAtOnce: false)
         attachContent()
         center()
         setFrameAtOnce(frame)
@@ -54,7 +56,7 @@ class GlassSwitcherPanel: NSPanel, SwitcherPanel {
     }
 
     func showPreview(state: SwitcherState, glassStore: GlassStore, beside settingsWindow: NSWindow) {
-        content.rebuild(state: state, glassStore: glassStore, showsHintsAtOnce: true)
+        content.rebuild(state: state, glassStore: glassStore, pixelScale: settingsWindow.screen!.backingScaleFactor, showsHintsAtOnce: true)
         attachContent()
         positionPreview(beside: settingsWindow)
         orderFrontFadingIn()
@@ -77,12 +79,12 @@ class GlassSwitcherPanel: NSPanel, SwitcherPanel {
         }
     }
 
-    /// Shrinks around the panel's own middle while the cell goes.
+    /// Shrinks around the panel's own middle while the cell goes; under Reduce Motion the cell is gone at once.
     func removeApp(at index: Int, state: SwitcherState) {
         let leavingCell = content.removeCell(at: index, state: state)
 
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = removalDuration
+            context.duration = content.getSlideDuration(removalDuration)
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             content.animateRemoval(of: leavingCell)
             animateFrame(to: getFrame(centeredOnX: targetFrame.midX))
@@ -153,9 +155,11 @@ class GlassSwitcherPanel: NSPanel, SwitcherPanel {
         let height = content.layout.contentSize.height
 
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = hintFadeDuration
+            context.duration = content.getSlideDuration(hintFadeDuration)
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            animateFrame(to: alignToPixels(NSRect(x: targetFrame.minX, y: targetFrame.maxY - height, width: targetFrame.width, height: height)))
+            animateFrame(to: alignToPixels(NSRect(
+                x: targetFrame.minX, y: targetFrame.maxY - height, width: targetFrame.width, height: height
+            ), pixelScale: content.pixelScale))
         }
     }
 
@@ -183,6 +187,6 @@ class GlassSwitcherPanel: NSPanel, SwitcherPanel {
             y: targetFrame.midY - contentSize.height / 2,
             width: contentSize.width,
             height: contentSize.height
-        ))
+        ), pixelScale: content.pixelScale)
     }
 }

@@ -1,19 +1,16 @@
 import AppKit
 
-/// Process identifiers of the processes active since the last start: the frontmost one at start, then each one activated since; front of the
-/// array is the most recent. A process leaves when it quits. Each start begins anew, since quits go unheard while stopped. So a process that
-/// reuses a quit one's identifier starts untracked.
+/// Process identifiers of the apps by when they were last used, the most recent first: the order given at start, then each process activated
+/// since moves to the front. A process leaves when it quits. Each start begins anew, since activations and quits go unheard while stopped. So
+/// a process that reuses a quit one's identifier starts untracked.
 final class RecentAppsTracker {
     private(set) var processIdentifiers: [pid_t] = []
     private var observers: [NSObjectProtocol] = []
 
-    func start() {
+    func start(from processIdentifiersByRecency: [pid_t]) {
         let notificationCenter = NSWorkspace.shared.notificationCenter
 
-        processIdentifiers = []
-        if let frontmost = NSWorkspace.shared.frontmostApplication {
-            moveToFront(frontmost.processIdentifier)
-        }
+        processIdentifiers = processIdentifiersByRecency
         observers.append(notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { notification in
             self.moveToFront(Self.getProcessIdentifier(notification))
         })

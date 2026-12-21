@@ -10,8 +10,9 @@ struct SwitcherLayout {
     let hintBandFrame: NSRect
 
     private let highlightFrameInCell: NSRect
+    private let pixelScale: CGFloat
 
-    init(cellCount: Int, cellsPerRow: Int, metrics: SwitcherCellMetrics, showsHintBand: Bool) {
+    init(cellCount: Int, cellsPerRow: Int, metrics: SwitcherCellMetrics, showsHintBand: Bool, pixelScale: CGFloat) {
         let cellSize = metrics.cellSize
         let rowCount = (cellCount + cellsPerRow - 1) / cellsPerRow
         let widestRowCellCount = min(cellCount, cellsPerRow)
@@ -24,13 +25,14 @@ struct SwitcherLayout {
             let x = horizontalPadding + getVisualColumn(index: index, cellCount: cellCount, cellsPerRow: cellsPerRow) * (cellSize.width + itemSpacing)
             let y = metrics.verticalPadding + CGFloat(row) * (cellSize.height + metrics.rowSpacing)
 
-            frames.append(alignToPixels(NSRect(x: x, y: y, width: cellSize.width, height: cellSize.height)))
+            frames.append(alignToPixels(NSRect(x: x, y: y, width: cellSize.width, height: cellSize.height), pixelScale: pixelScale))
         }
 
         contentSize = NSSize(width: width, height: showsHintBand ? rowsHeight + metrics.hintBandHeight : rowsHeight)
         cellFrames = frames
         hintBandFrame = NSRect(x: 0, y: rowsHeight, width: width, height: metrics.hintBandHeight)
         highlightFrameInCell = metrics.highlightFrameInCell
+        self.pixelScale = pixelScale
     }
 
     /// Of an icon cell.
@@ -41,7 +43,7 @@ struct SwitcherLayout {
     /// Hugs the selected icon's squircle rather than boxing the whole cell, the name sitting below it, outside; around a window's thumbnail and
     /// title together.
     func getHighlightFrame(index: Int) -> NSRect {
-        return alignToPixels(convertFromCell(highlightFrameInCell, index: index))
+        return alignToPixels(convertFromCell(highlightFrameInCell, index: index), pixelScale: pixelScale)
     }
 
     /// From a cell's own coordinates, which count up from its bottom edge.
@@ -61,7 +63,11 @@ func getVisualColumn(index: Int, cellCount: Int, cellsPerRow: Int) -> CGFloat {
     return CGFloat(index % cellsPerRow) + CGFloat(widestRowCellCount - rowCellCount) / 2
 }
 
-/// Whole pixels of the main screen, as Auto Layout gave the old constraints: on a 1x screen the half-point constants would otherwise blur.
-func alignToPixels(_ rect: NSRect) -> NSRect {
-    return NSScreen.main!.backingAlignedRect(rect, options: .alignAllEdgesNearest)
+/// Each edge on the nearest whole pixel of a screen with pixelScale pixels to the point: on a 1x screen the half-point constants would otherwise
+/// blur. E.g. x 10.5, width 224: at 1x -> x 11, width 224; at 2x -> unchanged. Takes the scale, not the screen: with several displays
+/// NSScreen.main asks the window server each time, too slow to look up for every rect.
+func alignToPixels(_ rect: NSRect, pixelScale: CGFloat) -> NSRect {
+    let toPixels = CGAffineTransform(scaleX: pixelScale, y: pixelScale)
+
+    return NSIntegralRectWithOptions(rect.applying(toPixels), .alignAllEdgesNearest).applying(toPixels.inverted())
 }

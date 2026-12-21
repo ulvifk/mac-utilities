@@ -17,10 +17,19 @@ final class SwitcherPanelContent {
 
     /// The last state drawn.
     private var state: SwitcherState!
+    /// Pixels to the point on the screen the content was built for.
+    private(set) var pixelScale: CGFloat!
     private var cells: [SwitcherCellView] = []
     private var highlight = NSView()
     private var nameLabel = NSTextField(labelWithString: "")
     private let hintBand = HintBandView()
+
+    /// The system's Reduce Motion setting as it is now.
+    private let isMotionReduced: () -> Bool
+
+    init(isMotionReduced: @escaping () -> Bool) {
+        self.isMotionReduced = isMotionReduced
+    }
 
     /// Where everything sits for the last state drawn.
     var layout: SwitcherLayout {
@@ -28,14 +37,22 @@ final class SwitcherPanelContent {
             cellCount: state.list.count,
             cellsPerRow: state.list.cellsPerRow,
             metrics: getCellMetrics(listingWindows: state.list.isListingWindows),
-            showsHintBand: isShowingHintBand
+            showsHintBand: isShowingHintBand,
+            pixelScale: pixelScale
         )
     }
 
-    /// New cells for a new list, on the glass as set in the store now. With showsHintsAtOnce the hint band is in from the start, showing the
-    /// hints; otherwise it stays as it was.
-    func rebuild(state: SwitcherState, glassStore: GlassStore, showsHintsAtOnce: Bool) {
+    /// How long something moving across the panel, or the panel itself, takes: the given duration, or none under Reduce Motion, where it is
+    /// at its new place at once. Fades keep their duration.
+    func getSlideDuration(_ duration: TimeInterval) -> TimeInterval {
+        return isMotionReduced() ? 0 : duration
+    }
+
+    /// New cells for a new list, on the glass as set in the store now, aligned to the pixels of a screen of this scale. With
+    /// showsHintsAtOnce the hint band is in from the start, showing the hints; otherwise it stays as it was.
+    func rebuild(state: SwitcherState, glassStore: GlassStore, pixelScale: CGFloat, showsHintsAtOnce: Bool) {
         self.state = state
+        self.pixelScale = pixelScale
         isFrosted = glassStore.isFrosted
         if showsHintsAtOnce {
             isShowingHintBand = true
@@ -79,10 +96,10 @@ final class SwitcherPanelContent {
         case .windows(let windows, _):
             showWindowStatus(windows)
         }
-        hintBand.setHints(buildShortcutHints(), width: layout.contentSize.width)
+        hintBand.setHints(buildShortcutHints(), width: layout.contentSize.width, pixelScale: pixelScale)
 
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.12
+            context.duration = getSlideDuration(0.12)
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             highlight.animator().frame = layout.getHighlightFrame(index: state.list.selectedIndex)
         }
@@ -100,7 +117,7 @@ final class SwitcherPanelContent {
             remaining.card.showSelected(remaining.index == state.list.selectedIndex)
         }
         nameLabel.stringValue = state.list.selectedApp.name
-        hintBand.setHints(buildShortcutHints(), width: layout.contentSize.width)
+        hintBand.setHints(buildShortcutHints(), width: layout.contentSize.width, pixelScale: pixelScale)
 
         return cell
     }
@@ -133,7 +150,7 @@ final class SwitcherPanelContent {
             nameLabel.frame = getNameFrame(layout: layout)
         }
         hintBand.frame = layout.hintBandFrame
-        hintBand.setHints(buildShortcutHints(), width: layout.contentSize.width)
+        hintBand.setHints(buildShortcutHints(), width: layout.contentSize.width, pixelScale: pixelScale)
     }
 
     /// The layout grows by the band; the panel grows along.
@@ -146,7 +163,7 @@ final class SwitcherPanelContent {
     }
 
     func showFeedback(_ feedback: SwitcherFeedback) {
-        hintBand.showFeedback(feedback, width: layout.contentSize.width)
+        hintBand.showFeedback(feedback, width: layout.contentSize.width, pixelScale: pixelScale)
     }
 
     /// Takes the band away and clears it, for the next opening.
@@ -177,7 +194,7 @@ final class SwitcherPanelContent {
             container.addSubview(nameLabel)
         }
         hintBand.frame = layout.hintBandFrame
-        hintBand.setHints(buildShortcutHints(), width: layout.contentSize.width)
+        hintBand.setHints(buildShortcutHints(), width: layout.contentSize.width, pixelScale: pixelScale)
         container.addSubview(hintBand)
         for handle in buildResizeHandles(size: layout.contentSize) {
             container.addSubview(handle)
@@ -213,7 +230,7 @@ final class SwitcherPanelContent {
     }
 
     private func buildIconCell(app: SwitcherApp, badgeText: String?, index: Int) -> SwitcherCellView {
-        let cell = IconCellView(app: app, badgeText: badgeText, cardGlass: state.cardGlass)
+        let cell = IconCellView(app: app, badgeText: badgeText, cardGlass: state.cardGlass, pixelScale: pixelScale)
 
         cell.showStatus(app: app, whitelisted: app.isWhitelisted(in: state.whitelisted), isFiltered: state.list.items.isWhitelistOnly, dimHiddenApps: state.dimHiddenApps)
         cell.card.showSelected(index == state.list.selectedIndex)
@@ -222,7 +239,7 @@ final class SwitcherPanelContent {
     }
 
     private func buildWindowCell(window: SwitcherWindow, appIcon: NSImage?, index: Int) -> SwitcherCellView {
-        let cell = WindowCellView(window: window, appIcon: appIcon, cardGlass: state.cardGlass)
+        let cell = WindowCellView(window: window, appIcon: appIcon, cardGlass: state.cardGlass, pixelScale: pixelScale)
 
         cell.card.showSelected(index == state.list.selectedIndex)
         if let thumbnail = state.thumbnails[window.windowID] {
@@ -318,7 +335,9 @@ final class SwitcherPanelContent {
         let nameSize = nameLabel.fittingSize
         let width = min(nameSize.width, maxWidth)
 
-        return alignToPixels(NSRect(x: iconFrame.midX - width / 2, y: iconFrame.maxY + nameTopSpacing, width: width, height: nameSize.height))
+        return alignToPixels(NSRect(
+            x: iconFrame.midX - width / 2, y: iconFrame.maxY + nameTopSpacing, width: width, height: nameSize.height
+        ), pixelScale: pixelScale)
     }
 
     private func buildNameLabel(text: String) -> NSTextField {
@@ -365,7 +384,7 @@ final class SwitcherPanelContent {
             y: iconVerticalPadding + nameBandHeight / 2 - badgeSize.height / 2,
             width: badgeSize.width,
             height: badgeSize.height
-        ))
+        ), pixelScale: pixelScale)
         badge.autoresizingMask = [.minXMargin, .maxXMargin]
 
         return badge

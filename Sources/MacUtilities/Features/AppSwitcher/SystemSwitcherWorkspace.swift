@@ -13,7 +13,7 @@ final class SystemSwitcherWorkspace: SwitcherWorkspace {
     func startObserving(onAppTerminated: @escaping (pid_t) -> Void, onAppHiddenOrShown: @escaping () -> Void) {
         let notificationCenter = NSWorkspace.shared.notificationCenter
 
-        tracker.start()
+        tracker.start(from: getProcessIdentifiersByWindowOrder())
         observers.append(notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { notification in
             let app = notification.userInfo![NSWorkspace.applicationUserInfoKey] as! NSRunningApplication
             onAppTerminated(app.processIdentifier)

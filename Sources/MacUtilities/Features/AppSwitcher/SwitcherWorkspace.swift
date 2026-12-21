@@ -7,8 +7,8 @@ protocol SwitcherWorkspace {
     func stopObserving()
     /// Regular apps, in the order the workspace lists them.
     func getRunningApps() -> [SwitcherApp]
-    /// Process identifiers of the processes active since observing last started: the frontmost one at that moment, then each one activated
-    /// since; most recent first. Processes that quit are left out.
+    /// Process identifiers of the apps by when they were last used, most recent first: each one activated since observing last started, then
+    /// the one frontmost at that moment and the others with a window in view then, front to back. Processes that quit are left out.
     func getRecentlyActiveProcessIdentifiers() -> [pid_t]
     /// The given apps with a window on any Space, in the given order.
     func getAppsWithWindows(_ apps: [SwitcherApp]) -> [SwitcherApp]

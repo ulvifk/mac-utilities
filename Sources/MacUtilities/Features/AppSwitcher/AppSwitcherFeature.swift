@@ -19,6 +19,9 @@ final class AppSwitcherFeature: Feature {
     private let preview: SwitcherPreview
     /// [key code] -> the character the key types with Cmd held on the current keyboard layout
     private let getCommandCharacter: (Int64) -> String
+    /// Runs the work on the main queue that many seconds later.
+    private let runAfter: (TimeInterval, @escaping () -> Void) -> Void
+    private let announcer: SwitcherAnnouncer
     private let smokeTest: AppSwitcherSmokeTest?
 
     private var phase = SwitcherPhase.closed
@@ -30,7 +33,8 @@ final class AppSwitcherFeature: Feature {
     private let switcherSession = SwitcherSession()
 
     init(workspace: SwitcherWorkspace, settings: SwitcherSettings, listLoader: SwitcherListLoader, thumbnailCache: WindowThumbnailCache, panel: SwitcherPanel,
-         preview: SwitcherPreview, getCommandCharacter: @escaping (Int64) -> String, smokeTest: AppSwitcherSmokeTest?) {
+         preview: SwitcherPreview, getCommandCharacter: @escaping (Int64) -> String,
+         runAfter: @escaping (TimeInterval, @escaping () -> Void) -> Void, announcer: SwitcherAnnouncer, smokeTest: AppSwitcherSmokeTest?) {
         self.workspace = workspace
         self.settings = settings
         self.listLoader = listLoader
@@ -38,6 +42,8 @@ final class AppSwitcherFeature: Feature {
         self.panel = panel
         self.preview = preview
         self.getCommandCharacter = getCommandCharacter
+        self.runAfter = runAfter
+        self.announcer = announcer
         self.smokeTest = smokeTest
 
         panel.onCellClicked = { [unowned self] index in self.activateClickedCell(index) }
@@ -61,6 +67,10 @@ final class AppSwitcherFeature: Feature {
         dismissSwitcher()
     }
 
+    /// The tap callback. macOS disables a tap whose callback is slow, and the keystroke then falls through to the Dock, so:
+    /// - it only redraws the panel already up for a move or Cmd+W, which also saves the whitelist, a millisecond or two; hides it or the
+    ///   preview; and asks an app to activate, hide or quit
+    /// - loading the list, building or growing the panel, raising a window, Batch Quit and announcing wait for a later turn of the main queue
     func handle(type: CGEventType, event: CGEvent) -> Bool {
         if type == .keyDown {
             return handleKeyDown(event)
@@ -92,13 +102,21 @@ final class AppSwitcherFeature: Feature {
 
     // MARK: workspace changes
 
-    /// The open switcher's app list loses the app, and a window list of the app closes; a shown preview loads afresh. An opening has no
-    /// list yet and loads one on the next turn; on windows, the frontmost app then may still be the one that quit, whose empty list closes
-    /// the switcher without showing it.
+    /// A shown preview loads afresh. An opening has no list yet and loads one on the next turn; on windows, the frontmost app then may still
+    /// be the one that quit, whose empty list closes the switcher without showing it.
     private func handleAppTermination(_ processIdentifier: pid_t) {
         preview.reloadIfShown()
-        guard case .open(let list) = phase else { return }
 
+        switch phase {
+        case .closed, .opening:
+            return
+        case .waitingToShow(let list), .open(let list):
+            removeQuitApp(processIdentifier, from: list)
+        }
+    }
+
+    /// An app list loses the app, and a window list of the app closes the switcher.
+    private func removeQuitApp(_ processIdentifier: pid_t, from list: SwitcherList) {
         switch list.items {
         case .apps(let apps, _, _):
             guard let index = apps.firstIndex(where: { $0.processIdentifier == processIdentifier }) else { return }
@@ -119,7 +137,7 @@ final class AppSwitcherFeature: Feature {
 
     // MARK: events
 
-    /// Never does real work: macOS disables a tap whose callback is slow, and the keystroke then falls through to the Dock.
+    /// Returns true when the press is swallowed, and remembers its key for the repeats still to come.
     private func handleKeyDown(_ event: CGEvent) -> Bool {
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
         let shortcut = getSwitcherShortcut(keyCode: keyCode, flags: event.flags, getCommandCharacter: getCommandCharacter)
@@ -142,6 +160,9 @@ final class AppSwitcherFeature: Feature {
             return handleShortcutWhileClosed(shortcut)
         case .opening(let opening):
             handleShortcutWhileOpening(shortcut, opening: opening)
+            return true
+        case .waitingToShow(let list):
+            handleShortcutWhileWaitingToShow(shortcut, list: list)
             return true
         case .open(let list):
             guard let shortcut else { return true }
@@ -174,8 +195,8 @@ final class AppSwitcherFeature: Feature {
         }
     }
 
-    /// Presses arriving before the panel is up only advance the selection it opens with; the other shortcuts do nothing, as nothing shows yet
-    /// which app they would act on.
+    /// Presses arriving before the list is loaded only advance the selection it starts with; the other shortcuts do nothing, as nothing shows
+    /// yet which app they would act on.
     private func handleShortcutWhileOpening(_ shortcut: SwitcherShortcut?, opening: SwitcherOpening) {
         switch shortcut {
         case .cancel:
@@ -185,6 +206,18 @@ final class AppSwitcherFeature: Feature {
         default:
             break
         }
+    }
+
+    /// The selection moves as while the panel is up; the shortcuts acting on apps do nothing, as nothing shows yet which app they would act on.
+    private func handleShortcutWhileWaitingToShow(_ shortcut: SwitcherShortcut?, list: SwitcherList) {
+        guard let shortcut else { return }
+        if case .cancel = shortcut {
+            dismissSwitcher()
+            return
+        }
+
+        guard let movedList = moveSelection(of: list, by: shortcut) else { return }
+        phase = .waitingToShow(movedList)
     }
 
     /// Loads the list on the next turn of the main queue.
@@ -199,7 +232,7 @@ final class AppSwitcherFeature: Feature {
         switcherSession.runOnNextTurn { self.open(opening) }
     }
 
-    /// The windows are the frontmost app's.
+    /// Loads the list, the windows being the frontmost app's, and shows it after showDelay unless the switcher closes before.
     private func open(_ opening: SwitcherOpening) {
         let list = opening.listsWindows ? listLoader.loadWindowList(of: workspace.getFrontmostApp()) : listLoader.loadAppList()
         if list.isEmpty {
@@ -214,7 +247,8 @@ final class AppSwitcherFeature: Feature {
             return
         }
 
-        showSwitcher(selectedList)
+        phase = .waitingToShow(selectedList)
+        runAfter(showDelay, switcherSession.guarding { self.showSwitcher() })
     }
 
     /// How far the presses move the selection from the first item. That is the frontmost app or window, unless the frontmost app is not
@@ -237,21 +271,34 @@ final class AppSwitcherFeature: Feature {
         }
     }
 
-    /// The other list's switching shortcut does nothing, and neither do the app shortcuts while windows are listed.
-    private func handleShortcutWhileOpen(_ shortcut: SwitcherShortcut, list: SwitcherList) {
+    /// The list with its selection moved; nil for a shortcut that moves nothing, the other list's switching shortcut among them.
+    private func moveSelection(of list: SwitcherList, by shortcut: SwitcherShortcut) -> SwitcherList? {
         switch shortcut {
-        case .switchApps(let backward):
-            if !list.isListingWindows { showSelection(list.advancing(by: backward ? -1 : 1)) }
-        case .switchWindows(let backward):
-            if list.isListingWindows { showSelection(list.advancing(by: backward ? -1 : 1)) }
+        case .switchApps(let backward) where !list.isListingWindows:
+            return list.advancing(by: backward ? -1 : 1)
+        case .switchWindows(let backward) where list.isListingWindows:
+            return list.advancing(by: backward ? -1 : 1)
         case .selectNext:
-            showSelection(list.advancing(by: 1))
+            return list.advancing(by: 1)
         case .selectPrevious:
-            showSelection(list.advancing(by: -1))
+            return list.advancing(by: -1)
         case .selectRowAbove:
-            showSelection(list.movingBetweenRows(up: true))
+            return list.movingBetweenRows(up: true)
         case .selectRowBelow:
-            showSelection(list.movingBetweenRows(up: false))
+            return list.movingBetweenRows(up: false)
+        default:
+            return nil
+        }
+    }
+
+    /// The app shortcuts do nothing while windows are listed.
+    private func handleShortcutWhileOpen(_ shortcut: SwitcherShortcut, list: SwitcherList) {
+        if let movedList = moveSelection(of: list, by: shortcut) {
+            showSelection(movedList)
+            return
+        }
+
+        switch shortcut {
         case .cancel:
             dismissSwitcher()
         case .toggleWhitelisted where !list.isListingWindows:
@@ -264,7 +311,7 @@ final class AppSwitcherFeature: Feature {
             quitSelectedApp(list)
         case .hide where !list.isListingWindows:
             hideSelectedApp(list)
-        case .toggleWhitelisted, .toggleFilter, .batchQuit, .quit, .hide:
+        default:
             break
         }
     }
@@ -301,14 +348,19 @@ final class AppSwitcherFeature: Feature {
     /// On the next turn of the main queue, the quit running even if the switcher closes meanwhile; its feedback only while the switcher stays
     /// open.
     private func runBatchQuit() {
-        let showQuitCount = switcherSession.guarding { (quitCount: Int) in self.panel.showFeedback(.quittingApps(count: quitCount)) }
+        let showQuitCount = switcherSession.guarding { (quitCount: Int) in self.presentFeedback(.quittingApps(count: quitCount)) }
 
         featureSession.runOnNextTurn { showQuitCount(self.workspace.runBatchQuit()) }
     }
 
     /// On the next turn of the main queue: showing it can grow the panel, an animation the tap callback must not wait on.
     private func showFeedback(_ feedback: SwitcherFeedback) {
-        switcherSession.runOnNextTurn { self.panel.showFeedback(feedback) }
+        switcherSession.runOnNextTurn { self.presentFeedback(feedback) }
+    }
+
+    private func presentFeedback(_ feedback: SwitcherFeedback) {
+        panel.showFeedback(feedback)
+        announcer.announce(feedback.text)
     }
 
     /// Releasing Cmd activates the selection; the release itself always reaches the focused app.
@@ -320,7 +372,7 @@ final class AppSwitcherFeature: Feature {
             return
         case .opening(let opening):
             opening.releaseCommand()
-        case .open(let list):
+        case .waitingToShow(let list), .open(let list):
             activateSelection(of: list)
         }
     }
@@ -346,6 +398,12 @@ final class AppSwitcherFeature: Feature {
     private func showSelection(_ list: SwitcherList) {
         phase = .open(list)
         panel.update(state: buildState(list))
+        announceSelection(of: list)
+    }
+
+    /// On the next turn of the main queue, out of the tap callback, and only while the switcher stays open.
+    private func announceSelection(of list: SwitcherList) {
+        switcherSession.runOnNextTurn { self.announcer.announce(list.selectedItemAnnouncement) }
     }
 
     /// The last app gone closes the switcher.
@@ -356,8 +414,16 @@ final class AppSwitcherFeature: Feature {
             return
         }
 
+        if case .waitingToShow = phase {
+            phase = .waitingToShow(remainingList)
+            return
+        }
+
         phase = .open(remainingList)
         panel.removeApp(at: index, state: buildState(remainingList))
+        if index == list.selectedIndex {
+            announceSelection(of: remainingList)
+        }
     }
 
     /// Keeps the selected app selected when it is still listed.
@@ -375,9 +441,11 @@ final class AppSwitcherFeature: Feature {
         }
 
         let selectedList = list.selectingApp(processIdentifier: selectedProcessIdentifier)
+        let feedback = getFilterFeedback(selectedList)
         phase = .open(selectedList)
         panel.show(state: buildState(selectedList), glassStore: settings.getGlassStore(listingWindows: false))
-        panel.showFeedback(getFilterFeedback(selectedList))
+        panel.showFeedback(feedback)
+        announcer.announce("\(feedback.text), \(selectedList.selectedItemAnnouncement)") // in one, as a second announcement cuts the first short
     }
 
     /// What is listed now: with the filter on, every app still is while no whitelisted app has a window.
@@ -388,10 +456,13 @@ final class AppSwitcherFeature: Feature {
     }
 
     /// Windows show their last thumbnail, or their app's icon, until a fresh one comes in.
-    private func showSwitcher(_ list: SwitcherList) {
+    private func showSwitcher() {
+        guard case .waitingToShow(let list) = phase else { return }
+
         phase = .open(list)
         panel.show(state: buildState(list), glassStore: settings.getGlassStore(listingWindows: list.isListingWindows))
         panel.showHintsAfterDelay()
+        announceSelection(of: list)
 
         guard case .windows(let windows, _) = list.items else { return }
         thumbnailCache.refresh(of: windows, session: switcherSession) { self.redrawThumbnails() }
@@ -423,12 +494,14 @@ final class AppSwitcherFeature: Feature {
         }
     }
 
-    /// Queues the preview's return.
+    /// The one way to close, whichever phase the switcher is in: what is queued or waiting for this opening is dropped with its session. Queues
+    /// the preview's return and the end of an announcement, which would otherwise run into VoiceOver naming the app switched to.
     private func dismissSwitcher() {
         switcherSession.renew()
         phase = .closed
         panel.hide()
 
+        featureSession.runOnNextTurn { self.announcer.stop() }
         switcherSession.runOnNextTurn { self.preview.resume() }
     }
 }

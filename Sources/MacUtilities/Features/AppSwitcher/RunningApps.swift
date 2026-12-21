@@ -6,6 +6,34 @@ func getRegularRunningApps() -> [NSRunningApplication] {
     return NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
 }
 
+/// The running apps by when they were last used, as well as the screen tells: the frontmost one, then the regular ones with a window in view
+/// by their frontmost window, since using an app brings its windows to the front. Apps without one, such as hidden ones, are left out.
+func getProcessIdentifiersByWindowOrder() -> [pid_t] {
+    return getProcessIdentifiersByWindowOrder(
+        frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+        windowsFrontToBack: getOnScreenWindowsFrontToBack(),
+        regularProcessIdentifiers: Set(getRegularRunningApps().map { $0.processIdentifier })
+    )
+}
+
+/// The frontmost process, whatever kind of app it is, then the regular ones owning an ordinary window, each once. E.g. frontmost 7, windows of
+/// [3, 7, 9, 3, 5], 9 no regular app -> [7, 3, 5]. There is no frontmost process without a GUI session.
+func getProcessIdentifiersByWindowOrder(frontmost: pid_t?, windowsFrontToBack: [WindowServerWindow], regularProcessIdentifiers: Set<pid_t>) -> [pid_t] {
+    var processIdentifiers: [pid_t] = []
+    if let frontmost {
+        processIdentifiers.append(frontmost)
+    }
+
+    for window in windowsFrontToBack {
+        if !isOrdinaryWindow(window) { continue }
+        if !regularProcessIdentifiers.contains(window.processIdentifier) { continue }
+        if processIdentifiers.contains(window.processIdentifier) { continue }
+        processIdentifiers.append(window.processIdentifier)
+    }
+
+    return processIdentifiers
+}
+
 func getAppName(_ app: NSRunningApplication) -> String {
     return app.localizedName ?? "Process \(app.processIdentifier)"
 }

@@ -39,11 +39,11 @@ final class SwitcherSystemWorkspaceTests {
 
     @Test
     func tracksTheFrontmostProcessAtStart() {
-        let expected = NSWorkspace.shared.frontmostApplication.map { [$0.processIdentifier] } ?? [] // none without a GUI session
+        guard let frontmost = NSWorkspace.shared.frontmostApplication else { return } // none without a GUI session
 
         startObserving()
 
-        #expect(workspace.getRecentlyActiveProcessIdentifiers() == expected, "Frontmost process at start was not tracked")
+        #expect(workspace.getRecentlyActiveProcessIdentifiers().first == frontmost.processIdentifier, "Frontmost process at start was not tracked first")
         workspace.stopObserving()
     }
 

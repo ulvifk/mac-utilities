@@ -166,12 +166,12 @@ final class SwitcherAppearanceTests {
 
     @Test
     func newOpeningBuildsNewModeContent() throws {
-        let content = SwitcherPanelContent()
+        let content = SwitcherPanelContent(isMotionReduced: { false })
 
-        content.rebuild(state: buildState(listingWindows: true, cardGlass: nil), glassStore: panelGlass, showsHintsAtOnce: false)
+        content.rebuild(state: buildState(listingWindows: true, cardGlass: nil), glassStore: panelGlass, pixelScale: 1, showsHintsAtOnce: false)
         let windowContainer = try #require(content.glass?.contentView)
         content.hideHintBand()
-        content.rebuild(state: buildState(listingWindows: false, cardGlass: nil), glassStore: panelGlass, showsHintsAtOnce: false)
+        content.rebuild(state: buildState(listingWindows: false, cardGlass: nil), glassStore: panelGlass, pixelScale: 1, showsHintsAtOnce: false)
         let appContainer = try #require(content.glass?.contentView)
 
         #expect(appContainer !== windowContainer, "New opening reused the old mode's content")
@@ -182,8 +182,8 @@ final class SwitcherAppearanceTests {
     func dimmingRefreshesExistingIcons() throws {
         let apps = [workspace.buildApp(index: 0), workspace.buildApp(index: 1)]
         apps[0].isHidden = true
-        let content = SwitcherPanelContent()
-        content.rebuild(state: buildState(apps: apps, dimHiddenApps: true, whitelisted: []), glassStore: panelGlass, showsHintsAtOnce: false)
+        let content = SwitcherPanelContent(isMotionReduced: { false })
+        content.rebuild(state: buildState(apps: apps, dimHiddenApps: true, whitelisted: []), glassStore: panelGlass, pixelScale: 1, showsHintsAtOnce: false)
         let container = try #require(content.glass?.contentView)
         let cells = getCells(in: container)
         let hiddenCell = try #require(getElement(cells, at: 0) as? IconCellView)
@@ -208,8 +208,8 @@ final class SwitcherAppearanceTests {
     func hintsLeaveOutWhatDoesNothing(bundleIdentifier: String?, expected: Set<String>) throws {
         let apps = (0..<12).map { workspace.buildApp(index: $0) } // wide enough for every hint
         apps[0].bundleIdentifier = bundleIdentifier
-        let content = SwitcherPanelContent()
-        content.rebuild(state: buildState(apps: apps, dimHiddenApps: true, whitelisted: []), glassStore: panelGlass, showsHintsAtOnce: true)
+        let content = SwitcherPanelContent(isMotionReduced: { false })
+        content.rebuild(state: buildState(apps: apps, dimHiddenApps: true, whitelisted: []), glassStore: panelGlass, pixelScale: 1, showsHintsAtOnce: true)
 
         let container = try #require(content.glass?.contentView)
         let hintBand = try #require(container.subviews.first { $0 is HintBandView }, "The content built no hint band")
@@ -226,9 +226,9 @@ final class SwitcherAppearanceTests {
     @Test(arguments: [false, true], [false, true])
     func badgedAppsShowTheirDockBadge(showsCards: Bool, whitelistOnly: Bool) throws {
         let apps = (0..<3).map { workspace.buildApp(index: $0) }
-        let content = SwitcherPanelContent()
+        let content = SwitcherPanelContent(isMotionReduced: { false })
         let state = buildState(apps: apps, appBadges: [0: "•", 2: "12"], cardGlass: showsCards ? cardGlass : nil, whitelistOnly: whitelistOnly)
-        content.rebuild(state: state, glassStore: panelGlass, showsHintsAtOnce: false)
+        content.rebuild(state: state, glassStore: panelGlass, pixelScale: 1, showsHintsAtOnce: false)
 
         let circleCell = try getIconCell(in: content, at: 0)
         let unbadgedCell = try getIconCell(in: content, at: 1)
@@ -256,8 +256,8 @@ final class SwitcherAppearanceTests {
     @Test
     func longBadgeTextIsTruncated() throws {
         let app = workspace.buildApp(index: 0)
-        let content = SwitcherPanelContent()
-        content.rebuild(state: buildState(apps: [app], appBadges: [0: "1234567890"], cardGlass: nil, whitelistOnly: false), glassStore: panelGlass,
+        let content = SwitcherPanelContent(isMotionReduced: { false })
+        content.rebuild(state: buildState(apps: [app], appBadges: [0: "1234567890"], cardGlass: nil, whitelistOnly: false), glassStore: panelGlass, pixelScale: 1,
                         showsHintsAtOnce: false)
         let cell = try getIconCell(in: content, at: 0)
         let badge = try getDockBadge(in: cell)
@@ -272,9 +272,9 @@ final class SwitcherAppearanceTests {
     @Test
     func badgeStaysRedOnAGrayIcon() throws {
         let apps = [workspace.buildApp(index: 0), workspace.buildApp(index: 1)]
-        let content = SwitcherPanelContent()
+        let content = SwitcherPanelContent(isMotionReduced: { false })
         content.rebuild(state: buildState(apps: apps, appBadges: [0: "3"], cardGlass: nil, whitelistOnly: true, whitelisted: ["test.app.1"]),
-                        glassStore: panelGlass, showsHintsAtOnce: false)
+                        glassStore: panelGlass, pixelScale: 1, showsHintsAtOnce: false)
         let cell = try getIconCell(in: content, at: 0)
         let badge = try getDockBadge(in: cell)
 
@@ -289,8 +289,8 @@ final class SwitcherAppearanceTests {
     func badgeDimsWithItsHiddenApp() throws {
         let app = workspace.buildApp(index: 0)
         app.isHidden = true
-        let content = SwitcherPanelContent()
-        content.rebuild(state: buildState(apps: [app], appBadges: [0: "3"], cardGlass: nil, whitelistOnly: false), glassStore: panelGlass,
+        let content = SwitcherPanelContent(isMotionReduced: { false })
+        content.rebuild(state: buildState(apps: [app], appBadges: [0: "3"], cardGlass: nil, whitelistOnly: false), glassStore: panelGlass, pixelScale: 1,
                         showsHintsAtOnce: false)
         let cell = try getIconCell(in: content, at: 0)
         let badge = try getDockBadge(in: cell)
@@ -434,6 +434,73 @@ final class SwitcherAppearanceTests {
         panel.hide()
     }
 
+    // MARK: Reduce Motion
+
+    /// Under it the panel has its new frame as soon as it is asked to grow for the feedback or shrink around the remaining apps; without it, it is
+    /// still where it was, about to slide.
+    @Test(arguments: [false, true], [false, true])
+    func panelSlidesUnlessMotionIsReduced(isMotionReduced: Bool, removesApp: Bool) async throws {
+        let apps = (0..<3).map { workspace.buildApp(index: $0) }
+        let panel = SwitcherTestGlassPanel(isMotionReduced: isMotionReduced)
+        panel.show(state: buildState(apps: apps, dimHiddenApps: true, whitelisted: []), glassStore: panelGlass)
+        let openingFrame = panel.frame
+        let container = try #require(getGlass(of: panel).contentView)
+
+        if removesApp {
+            panel.removeApp(at: 2, state: buildState(apps: Array(apps.dropLast()), dimHiddenApps: true, whitelisted: []))
+        } else {
+            panel.showFeedback(.hidden)
+        }
+
+        let hasNewSize = removesApp ? panel.frame.width < openingFrame.width : panel.frame.height > openingFrame.height
+        #expect(hasNewSize == isMotionReduced, "The panel \(hasNewSize ? "jumped" : "slid")")
+        if removesApp && isMotionReduced {
+            await letMainQueueRun()
+            #expect(getCells(in: container).count == 2, "The quit app's cell stayed")
+        }
+        panel.hide()
+    }
+
+    /// Its frame is the new one at once either way; the slide is an animation of its layer.
+    @Test(arguments: [false, true])
+    func highlightSlidesUnlessMotionIsReduced(isMotionReduced: Bool) throws {
+        let panel = SwitcherTestGlassPanel(isMotionReduced: isMotionReduced)
+        panel.show(state: buildState(listingWindows: false, cardGlass: nil), glassStore: panelGlass)
+        let container = try #require(getGlass(of: panel).contentView)
+        let highlight = try #require(container.subviews.first)
+        let highlightLayer = try #require(highlight.layer)
+
+        panel.update(state: buildState(listingWindows: false, cardGlass: nil, selectedIndex: 1))
+
+        let isSliding = highlightLayer.animationKeys() != nil
+        #expect(isSliding != isMotionReduced, "The highlight \(isSliding ? "slid" : "jumped")")
+        panel.hide()
+    }
+
+    // MARK: pixel alignment
+
+    @Test(arguments: [(scale: 1, expected: NSRect(x: 11, y: 4, width: 224, height: 141)), (scale: 2, expected: NSRect(x: 10.5, y: 3.5, width: 224, height: 141))])
+    func edgesLandOnWholePixels(scale: CGFloat, expected: NSRect) {
+        #expect(alignToPixels(NSRect(x: 10.5, y: 3.6, width: 224, height: 140.9), pixelScale: scale) == expected)
+    }
+
+    /// A window's card starts 3.5 points in, which only a 1x screen has no pixel for; the hint tray kept from the last opening moves along.
+    @Test
+    func contentIsAlignedToTheScreenItIsBuiltFor() throws {
+        let content = SwitcherPanelContent(isMotionReduced: { false })
+        var hintTrays: [NSView] = []
+
+        for pixelScale in [1, 2] as [CGFloat] {
+            content.rebuild(state: buildState(listingWindows: true, cardGlass: cardGlass), glassStore: panelGlass, pixelScale: pixelScale, showsHintsAtOnce: true)
+            let container = try #require(content.glass?.contentView)
+            let cell = try getElement(getCells(in: container), at: 0)
+            #expect(cell.card.frame == alignToPixels(windowCardFrameInCell, pixelScale: pixelScale), "Card is not aligned at \(pixelScale)x")
+            hintTrays.append(try #require(container.subviews.first { $0 is HintBandView }?.subviews.first))
+        }
+
+        #expect(hintTrays[0] !== hintTrays[1], "The hints kept the other screen's alignment")
+    }
+
     // MARK: helpers
 
     /// Two cells, the first selected: apps test.app.0 and test.app.1, or windows 1 and 2.
@@ -547,9 +614,9 @@ final class SwitcherAppearanceTests {
 
     /// The first cell's card and its parts, with a known image in the cell's image view.
     private func buildCardViews(listingWindows: Bool) throws -> SwitcherCardViews {
-        let content = SwitcherPanelContent()
+        let content = SwitcherPanelContent(isMotionReduced: { false })
         let state = buildState(listingWindows: listingWindows, cardGlass: cardGlass)
-        content.rebuild(state: state, glassStore: panelGlass, showsHintsAtOnce: false)
+        content.rebuild(state: state, glassStore: panelGlass, pixelScale: 1, showsHintsAtOnce: false)
         let glass = try #require(content.glass)
         let container = try #require(glass.contentView)
         let cells = getCells(in: container)
@@ -559,7 +626,7 @@ final class SwitcherAppearanceTests {
         let image = NSImage(size: NSSize(width: 32, height: 32))
         imageView.image = image
 
-        #expect(card.frame == alignToPixels(listingWindows ? windowCardFrameInCell : iconCardFrameInCell), "Card does not frame its content")
+        #expect(card.frame == alignToPixels(listingWindows ? windowCardFrameInCell : iconCardFrameInCell, pixelScale: 1), "Card does not frame its content")
         let border = try getElement(card.subviews, at: 2)
         #expect(border.frame == card.bounds, "Card border did not resize with the card")
 

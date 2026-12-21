@@ -35,7 +35,8 @@ final class SwitcherListLoader {
     }
 
     /// Regular running apps with a window, most recently active first, for the switcher to list. Each running process has its own place:
-    /// - first the processes the workspace tracks (the one frontmost when observing started, then each one activated since), most recent first
+    /// - first the processes the workspace tracks (the ones with a window in view when observing started and each one activated since), most
+    ///   recent first
     /// - then the untracked ones, such as apps launched in the background, in the order the workspace lists them
     /// E.g. running [A, B, C, D], tracked [C, a menu bar app, A] -> [C, A, B, D].
     func getRunningAppsByRecency() -> [SwitcherApp] {

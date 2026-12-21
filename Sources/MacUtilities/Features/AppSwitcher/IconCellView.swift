@@ -8,28 +8,28 @@ final class IconCellView: SwitcherCellView {
     /// Nil for an app without a badge.
     private var dockBadge: DockBadgeView?
 
-    convenience init(app: SwitcherApp, badgeText: String?, cardGlass: GlassStore?) {
+    convenience init(app: SwitcherApp, badgeText: String?, cardGlass: GlassStore?, pixelScale: CGFloat) {
         self.init(frame: .zero)
 
-        card.frame = alignToPixels(iconCardFrameInCell)
+        card.frame = alignToPixels(iconCardFrameInCell, pixelScale: pixelScale)
         card.setCorners(radius: iconCardCornerRadius, curve: .continuous)
 
         icon.image = app.icon ?? NSImage()
         icon.image?.size = NSSize(width: iconSize, height: iconSize)
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.wantsLayer = true
-        icon.frame = alignToPixels(iconFrameInCell)
+        icon.frame = alignToPixels(iconFrameInCell, pixelScale: pixelScale)
 
         dot.wantsLayer = true
         dot.layer?.cornerRadius = dotSize / 2
         dot.layer?.backgroundColor = NSColor.systemGreen.cgColor
-        dot.frame = alignToPixels(dotFrameInCell)
+        dot.frame = alignToPixels(dotFrameInCell, pixelScale: pixelScale)
 
         addSubview(card)
         addSubview(icon)
         addSubview(dot)
         if let badgeText {
-            let badge = buildDockBadge(text: badgeText)
+            let badge = buildDockBadge(text: badgeText, pixelScale: pixelScale)
             addSubview(badge)
             dockBadge = badge
         }
@@ -55,13 +55,13 @@ final class IconCellView: SwitcherCellView {
     }
 
     /// Its top-right corner on the highlight's.
-    private func buildDockBadge(text: String) -> DockBadgeView {
+    private func buildDockBadge(text: String, pixelScale: CGFloat) -> DockBadgeView {
         let badge = DockBadgeView(text: text)
         let size = badge.frame.size
 
         badge.frame = alignToPixels(NSRect(
             x: iconCardFrameInCell.maxX - size.width, y: iconCardFrameInCell.maxY - size.height, width: size.width, height: size.height
-        ))
+        ), pixelScale: pixelScale)
 
         return badge
     }

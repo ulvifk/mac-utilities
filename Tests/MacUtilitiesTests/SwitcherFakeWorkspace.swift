@@ -104,7 +104,7 @@ final class SwitcherFakeApp: SwitcherApp {
     let processIdentifier: pid_t
     /// /Applications/Test 0.app for test.app.0; a second instance of an app shares its first's.
     var bundleURL: URL?
-    let name = "Test App"
+    var name = "Test App"
     let icon: NSImage? = NSImage(size: NSSize(width: 68, height: 68))
     var isHidden = false
 
@@ -132,7 +132,7 @@ final class SwitcherFakeApp: SwitcherApp {
 
 struct SwitcherFakeWindow: SwitcherWindow {
     let windowID: CGWindowID
-    let title = "Test Window"
+    var title = "Test Window"
     unowned let workspace: SwitcherFakeWorkspace
 
     func bringToFront() {
