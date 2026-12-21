@@ -37,6 +37,21 @@ struct KeepAwakePreferencesTests {
         }
     }
 
+    @Test
+    func recordOfDisabledSleepReachesTheDiskAndTheNextLaunch() throws {
+        try withTestDefaults { defaults in
+            #expect(buildPreferences(defaults).lidClosedSleepDisabler == nil, "Sleep must not start out recorded as disabled")
+
+            buildPreferences(defaults).recordLidClosedSleepDisabler(4242)
+            #expect(buildPreferences(defaults).lidClosedSleepDisabler == 4242, "A new launch did not load the record")
+            let storedValues = try defaults.readStoredValues()
+            #expect(storedValues["keepAwakeLidClosedSleepDisabler"] as? Int == 4242, "The record did not reach the disk")
+
+            buildPreferences(defaults).clearLidClosedSleepDisabler()
+            #expect(buildPreferences(defaults).lidClosedSleepDisabler == nil, "A new launch loaded a cleared record")
+        }
+    }
+
     private func buildPreferences(_ defaults: TestDefaults) -> KeepAwakePreferences {
         return KeepAwakePreferences(defaults: defaults.buildUserDefaults())
     }

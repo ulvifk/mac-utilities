@@ -14,6 +14,7 @@ import Testing
     private let enabled: CleanupRecordingFeature
     private let disabled: CleanupRecordingFeature
     private let controller: AppController
+    private var terminationSignal: DispatchSourceSignal!
 
     init(context: TerminationContext) {
         self.context = context
@@ -34,6 +35,7 @@ import Testing
 
         application.setActivationPolicy(.prohibited)
         application.delegate = controller
+        terminationSignal = quitOnTerminationSignal()
         NotificationCenter.default.addObserver(self, selector: #selector(applicationDidFinishLaunching), name: NSApplication.didFinishLaunchingNotification, object: application)
         NotificationCenter.default.addObserver(self, selector: #selector(applicationWillTerminate), name: NSApplication.willTerminateNotification, object: application)
 
@@ -71,6 +73,13 @@ import Testing
             Task { @MainActor in terminateApplication() }
         case .native:
             CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+                NSApplication.shared.terminate(nil)
+            }
+        case .terminationSignal:
+            kill(getpid(), SIGTERM)
+        case .terminationSignalWhileQuitting:
+            CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+                DispatchQueue.main.async { kill(getpid(), SIGTERM) } // runs once AppKit waits for the cleanup, in its nested run loop
                 NSApplication.shared.terminate(nil)
             }
         }

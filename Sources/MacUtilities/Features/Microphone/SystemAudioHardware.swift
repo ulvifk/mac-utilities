@@ -1,12 +1,13 @@
 import CoreAudio
 import Foundation
 
-private let observedProperties = [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice]
-private let systemObjectID = AudioObjectID(kAudioObjectSystemObject)
+let systemObjectID = AudioObjectID(kAudioObjectSystemObject)
 
 final class SystemAudioHardware: AudioHardware {
+    private let listener = SystemObjectListener(properties: [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice])
+
     func getDeviceIDs() -> [AudioDeviceID] {
-        var address = buildGlobalAddress(kAudioHardwarePropertyDevices)
+        var address = buildAddress(kAudioHardwarePropertyDevices)
         var size: UInt32 = 0
         let sizeStatus = AudioObjectGetPropertyDataSize(systemObjectID, &address, 0, nil, &size)
         precondition(sizeStatus == noErr, "Couldn't read audio device list size: \(sizeStatus)")
@@ -25,23 +26,23 @@ final class SystemAudioHardware: AudioHardware {
     }
 
     func setDefaultInputDevice(_ id: AudioDeviceID) -> OSStatus {
-        var address = buildGlobalAddress(kAudioHardwarePropertyDefaultInputDevice)
+        var address = buildAddress(kAudioHardwarePropertyDefaultInputDevice)
         var deviceID = id
 
         return AudioObjectSetPropertyData(systemObjectID, &address, 0, nil, UInt32(MemoryLayout<AudioDeviceID>.size), &deviceID)
     }
 
     func hasInputStreams(_ id: AudioDeviceID) -> Bool {
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyStreams,
-            mScope: kAudioObjectPropertyScopeInput,
-            mElement: kAudioObjectPropertyElementMain
-        )
+        var address = buildAddress(kAudioDevicePropertyStreams, scope: kAudioObjectPropertyScopeInput)
         var size: UInt32 = 0
         let status = AudioObjectGetPropertyDataSize(id, &address, 0, nil, &size)
         if status != noErr { return false }
 
         return size > 0
+    }
+
+    func canBeDefaultInput(_ id: AudioDeviceID) -> Bool {
+        return getUInt32Property(kAudioDevicePropertyDeviceCanBeDefaultDevice, scope: kAudioObjectPropertyScopeInput, of: id) == 1
     }
 
     func isAlive(_ id: AudioDeviceID) -> Bool {
@@ -56,24 +57,20 @@ final class SystemAudioHardware: AudioHardware {
         return getStringProperty(kAudioObjectPropertyName, of: id)
     }
 
-    func addListener(_ listener: @escaping AudioObjectPropertyListenerBlock) {
-        for selector in observedProperties {
-            var address = buildGlobalAddress(selector)
-            let status = AudioObjectAddPropertyListenerBlock(systemObjectID, &address, .main, listener)
-            precondition(status == noErr, "Couldn't observe audio inputs: \(status)")
-        }
+    func startListening(_ onChange: @escaping ([AudioObjectPropertySelector]) -> Void) {
+        listener.start(onChange)
     }
 
-    func removeListener(_ listener: @escaping AudioObjectPropertyListenerBlock) {
-        for selector in observedProperties {
-            var address = buildGlobalAddress(selector)
-            let status = AudioObjectRemovePropertyListenerBlock(systemObjectID, &address, .main, listener)
-            precondition(status == noErr, "Couldn't stop observing audio inputs: \(status)")
-        }
+    func stopListening() {
+        listener.stop()
     }
 
-    private func getUInt32Property(_ selector: AudioObjectPropertySelector, of id: AudioObjectID) -> UInt32? {
-        var address = buildGlobalAddress(selector)
+    private func getUInt32Property(
+        _ selector: AudioObjectPropertySelector,
+        scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal,
+        of id: AudioObjectID
+    ) -> UInt32? {
+        var address = buildAddress(selector, scope: scope)
         var value: UInt32 = 0
         var size = UInt32(MemoryLayout<UInt32>.size)
         let status = AudioObjectGetPropertyData(id, &address, 0, nil, &size, &value)
@@ -82,7 +79,7 @@ final class SystemAudioHardware: AudioHardware {
     }
 
     private func getStringProperty(_ selector: AudioObjectPropertySelector, of id: AudioObjectID) -> String? {
-        var address = buildGlobalAddress(selector)
+        var address = buildAddress(selector)
         var value: Unmanaged<CFString>?
         var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
         let status = AudioObjectGetPropertyData(id, &address, 0, nil, &size, &value)
@@ -91,6 +88,9 @@ final class SystemAudioHardware: AudioHardware {
     }
 }
 
-private func buildGlobalAddress(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
-    return AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+func buildAddress(
+    _ selector: AudioObjectPropertySelector,
+    scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal
+) -> AudioObjectPropertyAddress {
+    return AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
 }

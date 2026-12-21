@@ -14,10 +14,11 @@ struct SystemAudioInputTests {
     }
 
     @Test
-    func listsEveryLiveInputWhateverItsTransport() {
-        hardware.deviceIDs = [10, 20, 30, 40, 50, 60]
+    func listsEveryLiveInputThatCanBeTheDefaultWhateverItsTransport() {
+        hardware.deviceIDs = [10, 20, 30, 40, 50, 60, 70]
         hardware.outputOnlyDeviceIDs = [50]
         hardware.inactiveDeviceIDs = [60]
+        hardware.neverDefaultDeviceIDs = [70]
 
         let devices = input.getInputDevices()
 
@@ -43,7 +44,7 @@ struct SystemAudioInputTests {
         hardware.defaultInputDeviceID = 20
         try hardware.notify(kAudioHardwarePropertyDefaultInputDevice)
         #expect(try await waitForResult(of: selection) == noErr)
-        #expect(hardware.listeners.isEmpty)
+        #expect(!hardware.isListenedTo)
     }
 
     /// 30 is another input; 10 is the one selected before, so the change was undone.
@@ -57,7 +58,7 @@ struct SystemAudioInputTests {
 
         #expect(try await waitForResult(of: selection) == kAudioHardwareIllegalOperationError)
         #expect(hardware.defaultInputDeviceID == defaultInputDeviceID)
-        #expect(hardware.listeners.isEmpty)
+        #expect(!hardware.isListenedTo)
     }
 
     @Test
@@ -69,7 +70,7 @@ struct SystemAudioInputTests {
         try hardware.notify(kAudioHardwarePropertyDevices)
 
         #expect(try await waitForResult(of: selection) == kAudioHardwareBadDeviceError)
-        #expect(hardware.listeners.isEmpty)
+        #expect(!hardware.isListenedTo)
     }
 
     @Test
@@ -80,13 +81,13 @@ struct SystemAudioInputTests {
         try await waitUntil { hardware.requestedDeviceID == 20 }
 
         input.stopObserving()
-        #expect(hardware.listeners.count == 1)
+        #expect(hardware.isListenedTo)
 
         hardware.defaultInputDeviceID = 20
         try hardware.notify(kAudioHardwarePropertyDefaultInputDevice)
         #expect(try await waitForResult(of: selection) == noErr)
         #expect(notifications == 0)
-        #expect(hardware.listeners.isEmpty)
+        #expect(!hardware.isListenedTo)
     }
 
     @Test
@@ -97,7 +98,7 @@ struct SystemAudioInputTests {
 
         #expect(status == kAudioHardwareUnspecifiedError)
         #expect(hardware.defaultInputDeviceID == 10)
-        #expect(hardware.listeners.isEmpty)
+        #expect(!hardware.isListenedTo)
     }
 
     @Test
@@ -106,6 +107,6 @@ struct SystemAudioInputTests {
 
         #expect(status == noErr)
         #expect(hardware.requestedDeviceID == nil)
-        #expect(hardware.listeners.isEmpty)
+        #expect(!hardware.isListenedTo)
     }
 }
